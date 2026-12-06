@@ -1,7 +1,7 @@
 import sys
 
 # Constants only except quick-mode flags that control test duration.
-NUM_EPISODES = 12
+NUM_EPISODES = 6
 EPISODE_SECONDS = 3600
 ALPHA = 0.1
 GAMMA = 0.95
