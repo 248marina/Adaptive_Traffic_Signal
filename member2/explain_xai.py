@@ -1,7 +1,4 @@
 import os
-import pickle
-
-import sumo_setup
 
 import matplotlib
 matplotlib.use("Agg")
@@ -16,188 +13,148 @@ from member2.common import make_env
 
 
 def feature_names(env):
+    # Names in the same order as the encoded state: (phase, min_green, density bins, queue bins).
+    # Keys are strings because traffic light ids are strings; the CSV stores them as numbers.
     names = {}
     for ts in env.ts_ids:
-        signal = env.traffic_signals[ts]
-        count = signal.num_green_phases
-        lanes = signal.lanes
-        names[ts] = (
-            ["phase_" + str(i) for i in range(count)]
-            + ["min_green"]
+        lanes = env.traffic_signals[ts].lanes
+        names[str(ts)] = (
+            ["phase_current", "min_green"]
             + ["density_" + lane for lane in lanes]
             + ["queue_" + lane for lane in lanes]
         )
     return names
 
 
-def split_by_seed(frame):
+def split_train_test(frame):
+    # Several seeds: hold out the last seed. One seed (quick mode): first 70 percent of time
+    # for training, the rest for testing. Never test on the training rows.
     seeds = sorted(frame["seed"].unique())
-    if len(seeds) == 1:
-        test = frame
-        train = frame
-    else:
-        test_seeds = set(seeds[-1:])
-        test = frame[frame.seed.isin(test_seeds)]
-        train = frame[~frame.seed.isin(test_seeds)]
-    return train, test
+    if len(seeds) > 1:
+        return frame[frame.seed != seeds[-1]], frame[frame.seed == seeds[-1]]
+    frame = frame.sort_values("sim_time")
+    cut = int(len(frame) * 0.7)
+    return frame.iloc[:cut], frame.iloc[cut:]
+
+
+def tree_path_text(tree, row, names):
+    # Plain-English version of the splits the surrogate tree used for this one decision.
+    node_ids = tree.decision_path(row.reshape(1, -1)).indices
+    parts = []
+    for node in node_ids:
+        if tree.tree_.children_left[node] == tree.tree_.children_right[node]:
+            continue  # leaf node, no test here
+        feature = tree.tree_.feature[node]
+        threshold = tree.tree_.threshold[node]
+        sign = "<=" if row[feature] <= threshold else ">"
+        parts.append(names[feature] + " " + sign + " " + format(threshold, ".1f")
+                     + " (value " + format(row[feature], "g") + ")")
+    return " and ".join(parts) if parts else "single leaf (always the same action)"
 
 
 def main():
     os.makedirs(config.OUTPUT_DIR, exist_ok=True)
-    env = make_env(fixed_ts=False, seed=100,
-                   num_seconds=config.EPISODE_SECONDS)
+    env = make_env(fixed_ts=False, seed=100, num_seconds=config.EPISODE_SECONDS)
     names = feature_names(env)
     env.close()
 
-    log_path = os.path.join(config.OUTPUT_DIR, "decision_log.csv")
-    frame = pd.read_csv(log_path)
+    frame = pd.read_csv(os.path.join(config.OUTPUT_DIR, "decision_log.csv"))
     state_columns = sorted(
-        [column for column in frame.columns
-         if column.startswith("state_") and column[6:].isdigit()],
-        key=lambda column: int(column.split("_")[1]),
+        [c for c in frame.columns if c.startswith("state_") and c[6:].isdigit()],
+        key=lambda c: int(c.split("_")[1]),
     )
-    q_columns = sorted(
-        [column for column in frame.columns if column.startswith("q_")],
-        key=lambda column: int(column.split("_")[1]),
-    )
-    results = {}
-    summary_lines = ["XAI SURROGATE SUMMARY", ""]
-    all_fidelity = []
+    q_columns = sorted([c for c in frame.columns if c.startswith("q_") and c[2:].isdigit()],
+                       key=lambda c: int(c.split("_")[1]))
 
+    results = {}
+    lines = ["XAI SURROGATE SUMMARY", ""]
     for ts in sorted(frame["agent"].unique()):
         agent_frame = frame[frame.agent == ts].copy()
-        train, test = split_by_seed(agent_frame)
+        train, test = split_train_test(agent_frame)
         if len(train) < 2 or len(test) < 1:
             continue
+        agent_names = names.get(str(ts), state_columns)
         x_train = train[state_columns].fillna(0).values
-        y_train = train["action"].fillna(0).astype(int).values
         x_test = test[state_columns].fillna(0).values
-        y_test = test["action"].fillna(0).astype(int).values
-        surrogate = DecisionTreeClassifier(max_depth=4, random_state=0)
-        surrogate.fit(x_train, y_train)
+        y_train = train["action"].astype(int).values
+        y_test = test["action"].astype(int).values
+
+        # Surrogate: a small tree that imitates the Q-policy from the encoded state.
+        surrogate = DecisionTreeClassifier(max_depth=4, random_state=0).fit(x_train, y_train)
         fidelity = float(surrogate.score(x_test, y_test))
         majority = float(np.mean(y_test == np.bincount(y_test).argmax()))
+        perm = permutation_importance(surrogate, x_test, y_test, n_repeats=10, random_state=0)
 
-        perm = permutation_importance(
-            surrogate, x_test, y_test, n_repeats=10, random_state=0
-        )
-        agent_names = names.get(ts, state_columns)
-        if len(agent_names) < len(state_columns):
-            agent_names = list(agent_names) + state_columns[len(agent_names):]
-        perm_values = perm.importances_mean
-        top_ids = np.argsort(perm_values)[::-1][:3]
-        top_features = [
-            (agent_names[index] if index < len(agent_names) else state_columns[index],
-             float(perm_values[index]))
-            for index in top_ids
-        ]
+        # Second surrogate: why does the signal ask for a phase CHANGE (change vs keep).
+        change_tree = DecisionTreeClassifier(max_depth=4, random_state=0).fit(
+            x_train, train["requested_change"].astype(int).values)
+        change_fidelity = float(change_tree.score(x_test, test["requested_change"].astype(int).values))
 
-        change_train = (train["requested_change"].values == 1).astype(int)
-        change_test = (test["requested_change"].values == 1).astype(int)
-        change_surrogate = DecisionTreeClassifier(max_depth=4, random_state=0)
-        change_surrogate.fit(train[state_columns].fillna(0).values, change_train)
-        change_fidelity = float(change_surrogate.score(
-            test[state_columns].fillna(0).values, change_test
-        ))
-        low = " LOW-FIDELITY" if fidelity < 0.8 else ""
-        summary_lines.append(
-            str(ts) + ": fidelity=" + format(fidelity, ".3f")
-            + " majority=" + format(majority, ".3f")
-            + " change_fidelity=" + format(change_fidelity, ".3f") + low
-        )
-        summary_lines.append(
-            "  top_3=" + ", ".join(
-                feature + ":" + format(value, ".4f")
-                for feature, value in top_features
-            )
-        )
-        all_fidelity.append((ts, fidelity))
-        results[ts] = {
-            "surrogate": surrogate,
-            "x_test": x_test,
-            "perm": perm_values,
-            "names": agent_names,
-            "state_columns": state_columns,
-            "frame": agent_frame,
-            "change_surrogate": change_surrogate,
-        }
+        top = np.argsort(perm.importances_mean)[::-1][:3]
+        flag = " LOW-FIDELITY (do not trust)" if fidelity < 0.8 else ""
+        lines.append(str(ts) + ": fidelity=" + format(fidelity, ".3f") + " majority=" + format(majority, ".3f")
+                     + " change_fidelity=" + format(change_fidelity, ".3f") + flag)
+        lines.append("  top_3=" + ", ".join(agent_names[i] + ":" + format(perm.importances_mean[i], ".4f")
+                                            for i in top))
+        results[ts] = {"surrogate": surrogate, "change_tree": change_tree, "perm": perm.importances_mean,
+                       "names": agent_names, "frame": agent_frame}
 
-    summary_lines += [
-        "",
-        "Caveats:",
-        "- A surrogate explains the policy approximately.",
-        "- Permutation importance is not causal.",
-        "- Tabular states are discretized.",
-    ]
-    with open(os.path.join(config.OUTPUT_DIR, "xai_summary.txt"), "w") as handle:
-        handle.write("\n".join(summary_lines))
+    lines += ["", "Caveats:",
+              "- The explanations describe a surrogate tree, which only approximates the policy.",
+              "- Fidelity is measured on held-out data; low fidelity means the explanation is unreliable.",
+              "- Permutation importance is not causal.",
+              "- Tabular states are discretized (coarse bins)."]
 
     if not results:
+        with open(os.path.join(config.OUTPUT_DIR, "xai_summary.txt"), "w") as handle:
+            handle.write("\n".join(lines))
         print("No XAI decisions available")
         return
 
-    focus = max(
-        results,
-        key=lambda ts: int(results[ts]["frame"]["requested_change"].sum()),
-    )
+    # Focus agent = the one that asks for the most phase changes (most to explain).
+    focus = max(results, key=lambda ts: int(results[ts]["frame"]["requested_change"].sum()))
     focus_result = results[focus]
     focus_frame = focus_result["frame"]
+    focus_names = focus_result["names"]
     changed = focus_frame[focus_frame["requested_change"] == 1].head(5)
-    summary_lines.append("")
-    summary_lines.append("Focus agent: " + str(focus))
+    lines += ["", "Focus agent: " + str(focus)]
     for _, row in changed.iterrows():
-        state = [row[column] for column in state_columns]
-        q_values = [float(row[column]) for column in q_columns if column in row]
-        summary_lines.append(
-            "Local decision at sim_time=" + str(row["sim_time"])
-            + ": chose phase " + str(int(row["action"]))
-            + " from current phase " + str(int(row["current_phase"]))
-            + "; Q-values=" + str([round(value, 4) for value in q_values])
-        )
-        node = focus_result["surrogate"].tree_.feature[0]
-        if node >= 0:
-            summary_lines.append(
-                "  tree path starts at " + state_columns[node]
-                + " with encoded value " + str(state[node])
-            )
+        x_row = np.array([row[c] for c in state_columns], dtype=float)
+        q_values = [round(float(row[c]), 4) for c in q_columns]
+        predicted = int(focus_result["surrogate"].predict(x_row.reshape(1, -1))[0])
+        agree = "agrees" if predicted == int(row["action"]) else "DISAGREES"
+        lines.append("Decision at sim_time=" + str(row["sim_time"]) + ": switched phase "
+                     + str(int(row["current_phase"])) + " -> " + str(int(row["action"]))
+                     + "; Q-values=" + str(q_values) + "; state_known=" + str(int(row["state_seen"])))
+        lines.append("  surrogate (" + agree + "): "
+                     + tree_path_text(focus_result["surrogate"], x_row, focus_names))
     with open(os.path.join(config.OUTPUT_DIR, "xai_summary.txt"), "w") as handle:
-        handle.write("\n".join(summary_lines))
+        handle.write("\n".join(lines))
 
-    importance = np.array([focus_result["perm"]])
+    # Plot 1: permutation importance of the focus agent.
+    order = np.argsort(focus_result["perm"])[::-1]
     fig, ax = plt.subplots(figsize=(12, 5))
-    order = np.argsort(importance[0])[::-1]
-    names_focus = np.array(focus_result["names"])
-    ax.bar(
-        [names_focus[index] if index < len(names_focus) else state_columns[index]
-         for index in order],
-        importance[0][order],
-    )
-    ax.set_title("Focus Agent Permutation Importance")
+    ax.bar([focus_names[i] for i in order], focus_result["perm"][order])
+    ax.set_title("Focus Agent " + str(focus) + ": Permutation Importance (held-out data)")
     ax.set_xlabel("Encoded feature")
-    ax.set_ylabel("Importance")
+    ax.set_ylabel("Drop in surrogate accuracy")
     plt.xticks(rotation=45, ha="right")
     fig.tight_layout()
     fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_focus_importance.png"), dpi=150)
     plt.close(fig)
 
+    # Plot 2: importance summed per feature group, for every agent.
     groups = ["phase", "min_green", "density", "queue"]
     heatmap = np.zeros((len(results), len(groups)))
-    for row_index, ts in enumerate(sorted(results)):
-        agent_names = results[ts]["names"]
-        values = results[ts]["perm"]
-        for col_index, group in enumerate(groups):
-            selected = []
-            for index, name in enumerate(agent_names):
-                if index < len(values):
-                    if group == "min_green" and name == "min_green":
-                        selected.append(values[index])
-                    elif group != "min_green" and name.startswith(group + "_"):
-                        selected.append(values[index])
-            heatmap[row_index, col_index] = np.sum(selected)
-    fig, ax = plt.subplots(figsize=(8, max(4, len(results))))
-    ax.imshow(heatmap, aspect="auto", cmap="viridis")
+    for r, ts in enumerate(sorted(results)):
+        for c, group in enumerate(groups):
+            heatmap[r, c] = sum(v for n, v in zip(results[ts]["names"], results[ts]["perm"])
+                                if n.startswith(group))
+    fig, ax = plt.subplots(figsize=(8, max(4, len(results) * 0.4)))
+    image = ax.imshow(heatmap, aspect="auto", cmap="viridis")
+    fig.colorbar(image, ax=ax, label="Summed importance")
     ax.set_xticks(range(len(groups)), groups)
-    ax.set_yticks(range(len(results)), sorted(results))
+    ax.set_yticks(range(len(results)), [str(t) for t in sorted(results)])
     ax.set_title("Agent x Feature-Group Permutation Importance")
     ax.set_xlabel("Feature group")
     ax.set_ylabel("Traffic signal agent")
@@ -205,34 +162,31 @@ def main():
     fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_feature_group_heatmap.png"), dpi=150)
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(12, 7))
-    plot_tree(
-        focus_result["surrogate"],
-        feature_names=focus_result["names"],
-        filled=True,
-        ax=ax,
-        fontsize=8,
-    )
-    ax.set_title("Focus Agent Decision Tree Surrogate")
+    # Plot 3: the surrogate tree of the focus agent.
+    fig, ax = plt.subplots(figsize=(14, 7))
+    plot_tree(focus_result["surrogate"], feature_names=focus_names, filled=True, ax=ax, fontsize=8)
+    ax.set_title("Focus Agent " + str(focus) + ": Decision Tree Surrogate")
     fig.tight_layout()
     fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_focus_tree.png"), dpi=150)
     plt.close(fig)
 
-    if len(changed):
-        row = changed.iloc[0]
-        q_values = [float(row[column]) for column in q_columns if column in row]
-        fig, ax = plt.subplots(figsize=(8, 4))
-        ax.bar(range(len(q_values)), q_values)
-        ax.set_title("Example Q-values for Focus Agent")
-        ax.set_xlabel("Action")
-        ax.set_ylabel("Q-value")
-        fig.tight_layout()
-        fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_example_q_values.png"), dpi=150)
-        plt.close(fig)
+    # Plot 4: Q-values of one real decision where the phase changed.
+    row = changed.iloc[0] if len(changed) else focus_frame.iloc[0]
+    q_values = [float(row[c]) for c in q_columns]
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.bar([str(i) for i in range(len(q_values))], q_values)
+    ax.set_title("Q-values of Agent " + str(focus) + " at sim_time=" + str(row["sim_time"]))
+    ax.set_xlabel("Action (next green phase)")
+    ax.set_ylabel("Q-value")
+    fig.tight_layout()
+    fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_example_q_values.png"), dpi=150)
+    plt.close(fig)
 
-    print("XAI fidelity:")
-    for ts, fidelity in all_fidelity:
-        print(ts, format(fidelity, ".3f"))
+    print("XAI fidelity per agent:")
+    for ts in sorted(results):
+        print(ts, format(float(results[ts]["surrogate"].score(
+            results[ts]["frame"][state_columns].fillna(0).values,
+            results[ts]["frame"]["action"].astype(int).values)), ".3f"), "(all rows, in-sample)")
     print("focus agent:", focus)
 
 
