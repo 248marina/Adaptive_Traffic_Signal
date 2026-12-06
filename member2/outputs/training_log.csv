@@ -1,2 +1,0 @@
-episode,seed,total_reward,mean_waiting_time,mean_total_stopped,final_arrived,epsilon,average_qtable_size
-1,10,-76.11000000000003,3.3576458893176424,157.39166666666668,8731,0.49003934805843047,572.9375
