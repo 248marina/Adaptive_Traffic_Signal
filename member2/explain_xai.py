@@ -83,6 +83,9 @@ def main():
         surrogate = DecisionTreeClassifier(max_depth=4, random_state=0).fit(x_train, y_train)
         fidelity = float(surrogate.score(x_test, y_test))
         majority = float(np.mean(y_test == np.bincount(y_test).argmax()))
+        # Reference: a deeper tree shows how much of the policy a bigger (less readable) tree can copy.
+        deep_fidelity = float(DecisionTreeClassifier(max_depth=8, random_state=0)
+                              .fit(x_train, y_train).score(x_test, y_test))
         perm = permutation_importance(surrogate, x_test, y_test, n_repeats=10, random_state=0)
 
         # Second surrogate: why does the signal ask for a phase CHANGE (change vs keep).
@@ -91,17 +94,30 @@ def main():
         change_fidelity = float(change_tree.score(x_test, test["requested_change"].astype(int).values))
 
         top = np.argsort(perm.importances_mean)[::-1][:3]
-        flag = " LOW-FIDELITY (do not trust)" if fidelity < 0.8 else ""
+        flag = ""
+        if fidelity < 0.8:
+            flag += " LOW-FIDELITY (do not trust)"
+        if fidelity - majority < 0.02:
+            flag += " NO-GAIN-OVER-MAJORITY (tree is no better than always guessing the common action)"
         lines.append(str(ts) + ": fidelity=" + format(fidelity, ".3f") + " majority=" + format(majority, ".3f")
+                     + " depth8_fidelity=" + format(deep_fidelity, ".3f")
                      + " change_fidelity=" + format(change_fidelity, ".3f") + flag)
         lines.append("  top_3=" + ", ".join(agent_names[i] + ":" + format(perm.importances_mean[i], ".4f")
                                             for i in top))
         results[ts] = {"surrogate": surrogate, "change_tree": change_tree, "perm": perm.importances_mean,
-                       "names": agent_names, "frame": agent_frame}
+                       "names": agent_names, "frame": agent_frame,
+                       "fidelity": fidelity, "majority": majority}
+
+    if results:
+        mean_fid = np.mean([r["fidelity"] for r in results.values()])
+        mean_maj = np.mean([r["majority"] for r in results.values()])
+        lines += ["", "Mean held-out fidelity over agents: " + format(float(mean_fid), ".3f")
+                  + " (majority baseline " + format(float(mean_maj), ".3f") + ")"]
 
     lines += ["", "Caveats:",
               "- The explanations describe a surrogate tree, which only approximates the policy.",
               "- Fidelity is measured on held-out data; low fidelity means the explanation is unreliable.",
+              "- The held-out seed has almost the same traffic demand as the training seeds, so fidelity is optimistic.",
               "- Permutation importance is not causal.",
               "- Tabular states are discretized (coarse bins)."]
 
@@ -182,11 +198,9 @@ def main():
     fig.savefig(os.path.join(config.OUTPUT_DIR, "xai_example_q_values.png"), dpi=150)
     plt.close(fig)
 
-    print("XAI fidelity per agent:")
+    print("XAI fidelity per agent (HELD-OUT data, depth-4 surrogate) vs majority baseline:")
     for ts in sorted(results):
-        print(ts, format(float(results[ts]["surrogate"].score(
-            results[ts]["frame"][state_columns].fillna(0).values,
-            results[ts]["frame"]["action"].astype(int).values)), ".3f"), "(all rows, in-sample)")
+        print(ts, format(results[ts]["fidelity"], ".3f"), "majority", format(results[ts]["majority"], ".3f"))
     print("focus agent:", focus)
 
 
