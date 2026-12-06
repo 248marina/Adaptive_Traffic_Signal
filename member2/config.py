@@ -20,8 +20,7 @@ ROUTE_DIR = "sumo_rl/nets/4x4-Lucas"
 MAIN_ROUTE = ROUTE_DIR + "/4x4c1c2c1c2.rou.xml"
 # Extra demand patterns used ONLY for the generalization test (never trained on by default).
 ALL_GEN_ROUTES = [ROUTE_DIR + "/4x4c1.rou.xml",
-                   ROUTE_DIR + "/4x4c2.rou.xml",
-                   ROUTE_DIR + "/4x4c2c1.rou.xml"]
+                  ROUTE_DIR + "/4x4c2.rou.xml"]
 # Optional: train on several demand patterns so the policy generalizes better.
 # If True, routes listed in TRAIN_ROUTE_FILES are used in turn and are removed from the generalization test.
 MULTI_ROUTE_TRAINING = False

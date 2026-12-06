@@ -165,8 +165,8 @@ def main():
     import pandas as pd
     frame = pd.DataFrame(summary_rows)
     print("MAIN ROUTE (mean/std over eval seeds)")
-    print(frame.groupby("method")[["mean_waiting", "mean_queue", "mean_total_waiting", "throughput"]]
-          .agg(["mean", "std"]).to_string())
+    print(frame.groupby("method")[["mean_waiting", "mean_queue", "mean_total_waiting", "throughput", "final_backlogged"]]
+      .agg(["mean", "std"]).to_string())
     learned = frame[frame.method == "q-learning"]
     for baseline in [m for m in config.MAIN_METHODS if m != "q-learning"]:
         base_frame = frame[frame.method == baseline]
@@ -182,7 +182,7 @@ def main():
         print()
         print("GENERALIZATION (other demand patterns)")
         print(gen.pivot_table(index=["route", "method"],
-                              values=["mean_waiting", "mean_queue", "throughput"]).to_string())
+                      values=["mean_waiting", "mean_queue", "mean_total_waiting", "throughput", "final_backlogged"]).to_string())
 
 
 if __name__ == "__main__":
