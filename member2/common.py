@@ -35,13 +35,14 @@ import traffic_env
 from sumo_rl import SumoEnvironment
 
 
-def make_env(fixed_ts=False, seed=42, num_seconds=3600, system_info=True):
+def make_env(fixed_ts=False, seed=42, num_seconds=3600, system_info=True, route_file=None):
     # Same network and timing for every method, so the comparison is fair.
     # add_per_agent_info=False removes a big per-step cost that nobody uses.
     # system_info=False is used in training (metrics are sampled by hand instead).
+    # route_file=None means the main demand file.
     return SumoEnvironment(
         net_file=traffic_env.NET_FILE,
-        route_file=traffic_env.ROUTE_FILE,
+        route_file=route_file or traffic_env.ROUTE_FILE,
         use_gui=False,
         num_seconds=num_seconds,
         min_green=5,

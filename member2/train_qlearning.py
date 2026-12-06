@@ -60,6 +60,9 @@ def main():
 
     for episode in range(config.NUM_EPISODES):
         seed = config.TRAIN_SEEDS[episode % len(config.TRAIN_SEEDS)]
+        if config.MULTI_ROUTE_TRAINING:
+            # Use a different demand pattern each episode (env.reset restarts SUMO with env._route).
+            env._route = config.TRAIN_ROUTE_FILES[episode % len(config.TRAIN_ROUTE_FILES)]
         obs = env.reset(seed=seed)
         for ts in env.ts_ids:
             start_episode(agents[ts], encode_state(env, obs[ts], ts))

@@ -1,52 +1,55 @@
 XAI SURROGATE SUMMARY
 
-0: fidelity=0.975 majority=0.556 change_fidelity=0.961
-  top_3=phase_current:0.2424, min_green:0.1965, density_16to0_0:0.1187
-1: fidelity=0.881 majority=0.586 change_fidelity=0.847
-  top_3=phase_current:0.1707, density_17to1_1:0.1451, density_0to1_0:0.0422
-2: fidelity=0.887 majority=0.512 change_fidelity=0.924
-  top_3=density_18to2_0:0.1097, density_1to2_1:0.1067, phase_current:0.1019
-3: fidelity=0.825 majority=0.561 change_fidelity=0.849
-  top_3=phase_current:0.2157, min_green:0.1143, density_2to3_1:0.0785
-4: fidelity=0.899 majority=0.603 change_fidelity=0.926
-  top_3=phase_current:0.1758, density_0to4_0:0.1456, density_0to4_1:0.0929
-5: fidelity=0.879 majority=0.532 change_fidelity=0.906
-  top_3=phase_current:0.2899, min_green:0.2090, density_1to5_1:0.0925
-6: fidelity=0.851 majority=0.542 change_fidelity=0.828
-  top_3=phase_current:0.2896, min_green:0.1136, density_2to6_1:0.0504
-7: fidelity=0.818 majority=0.540 change_fidelity=0.799
-  top_3=phase_current:0.2454, min_green:0.1087, density_3to7_0:0.0382
-8: fidelity=0.904 majority=0.510 change_fidelity=0.889
-  top_3=phase_current:0.1636, density_4to8_1:0.1381, density_22to8_1:0.0725
-9: fidelity=0.836 majority=0.560 change_fidelity=0.836
-  top_3=phase_current:0.2683, min_green:0.1043, density_8to9_1:0.0728
-10: fidelity=0.811 majority=0.511 change_fidelity=0.817
-  top_3=phase_current:0.2547, min_green:0.1650, density_9to10_0:0.0782
-11: fidelity=0.793 majority=0.528 change_fidelity=0.751 LOW-FIDELITY (do not trust)
-  top_3=min_green:0.1850, phase_current:0.1456, density_7to11_0:0.0543
-12: fidelity=0.849 majority=0.542 change_fidelity=0.915
-  top_3=density_8to12_1:0.1429, density_8to12_0:0.1017, phase_current:0.0949
-13: fidelity=0.836 majority=0.512 change_fidelity=0.801
-  top_3=min_green:0.2101, phase_current:0.2100, density_12to13_1:0.0533
-14: fidelity=0.839 majority=0.501 change_fidelity=0.824
-  top_3=phase_current:0.2890, min_green:0.1385, density_13to14_1:0.0703
-15: fidelity=0.772 majority=0.532 change_fidelity=0.824 LOW-FIDELITY (do not trust)
-  top_3=phase_current:0.2231, min_green:0.1864, density_14to15_1:0.0568
+0: fidelity=0.964 majority=0.517 depth8_fidelity=0.996 change_fidelity=0.874
+  top_3=density_16to0_1:0.1810, phase_current:0.1586, density_20to0_0:0.1236
+1: fidelity=0.894 majority=0.531 depth8_fidelity=0.990 change_fidelity=0.879
+  top_3=phase_current:0.1413, density_0to1_1:0.1192, density_17to1_1:0.1138
+2: fidelity=0.931 majority=0.606 depth8_fidelity=0.975 change_fidelity=0.932
+  top_3=min_green:0.2003, density_1to2_1:0.1882, phase_current:0.1511
+3: fidelity=0.846 majority=0.514 depth8_fidelity=0.946 change_fidelity=0.863
+  top_3=phase_current:0.1818, density_2to3_1:0.1225, min_green:0.1071
+4: fidelity=0.846 majority=0.557 depth8_fidelity=0.981 change_fidelity=0.849
+  top_3=phase_current:0.1507, density_21to4_1:0.0957, density_0to4_1:0.0853
+5: fidelity=0.817 majority=0.507 depth8_fidelity=0.899 change_fidelity=0.822
+  top_3=phase_current:0.2754, min_green:0.1087, density_4to5_1:0.0536
+6: fidelity=0.815 majority=0.572 depth8_fidelity=0.910 change_fidelity=0.815
+  top_3=phase_current:0.2346, min_green:0.1593, density_5to6_1:0.0421
+7: fidelity=0.772 majority=0.525 depth8_fidelity=0.856 change_fidelity=0.776 LOW-FIDELITY (do not trust)
+  top_3=phase_current:0.1915, min_green:0.0796, density_3to7_0:0.0519
+8: fidelity=0.910 majority=0.611 depth8_fidelity=0.981 change_fidelity=0.906
+  top_3=min_green:0.2347, phase_current:0.2164, density_4to8_0:0.1547
+9: fidelity=0.804 majority=0.512 depth8_fidelity=0.903 change_fidelity=0.826
+  top_3=phase_current:0.1740, min_green:0.1494, density_8to9_0:0.0658
+10: fidelity=0.807 majority=0.525 depth8_fidelity=0.876 change_fidelity=0.824
+  top_3=phase_current:0.2761, min_green:0.1321, density_6to10_1:0.0279
+11: fidelity=0.849 majority=0.585 depth8_fidelity=0.890 change_fidelity=0.847
+  top_3=phase_current:0.2869, min_green:0.1949, density_7to11_0:0.0635
+12: fidelity=0.910 majority=0.532 depth8_fidelity=0.985 change_fidelity=0.872
+  top_3=density_8to12_1:0.2190, phase_current:0.1951, min_green:0.1494
+13: fidelity=0.831 majority=0.501 depth8_fidelity=0.924 change_fidelity=0.804
+  top_3=phase_current:0.1761, min_green:0.1218, density_9to13_1:0.0751
+14: fidelity=0.708 majority=0.528 depth8_fidelity=0.885 change_fidelity=0.840 LOW-FIDELITY (do not trust)
+  top_3=phase_current:0.0874, queue_13to14_1:0.0868, min_green:0.0424
+15: fidelity=0.792 majority=0.560 depth8_fidelity=0.876 change_fidelity=0.792 LOW-FIDELITY (do not trust)
+  top_3=density_14to15_0:0.1217, min_green:0.0700, density_11to15_0:0.0611
+
+Mean held-out fidelity over agents: 0.843 (majority baseline 0.543)
 
 Caveats:
 - The explanations describe a surrogate tree, which only approximates the policy.
 - Fidelity is measured on held-out data; low fidelity means the explanation is unreliable.
+- The held-out seed has almost the same traffic demand as the training seeds, so fidelity is optimistic.
 - Permutation importance is not causal.
 - Tabular states are discretized (coarse bins).
 
-Focus agent: 0
-Decision at sim_time=0.0: switched phase 0 -> 1; Q-values=[-0.0018, -0.0001]; state_known=1
-  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green <= 0.5 (value 0) and density_16to0_0 <= 1.5 (value 0) and density_16to0_0 <= 0.5 (value 0)
-Decision at sim_time=5.0: switched phase 0 -> 1; Q-values=[-0.0018, -0.0001]; state_known=1
-  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green <= 0.5 (value 0) and density_16to0_0 <= 1.5 (value 0) and density_16to0_0 <= 0.5 (value 0)
-Decision at sim_time=10.0: switched phase 0 -> 1; Q-values=[-0.0318, -0.0013]; state_known=1
-  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green > 0.5 (value 1) and density_16to0_0 <= 1.5 (value 1) and density_16to0_1 <= 1.5 (value 1)
-Decision at sim_time=20.0: switched phase 1 -> 0; Q-values=[0.038, -0.0264]; state_known=1
-  surrogate (agrees): phase_current > 0.5 (value 1) and density_20to0_1 <= 1.5 (value 0) and density_16to0_1 > 0.5 (value 1) and min_green > 0.5 (value 1)
-Decision at sim_time=25.0: switched phase 0 -> 1; Q-values=[-0.0059, 0.0186]; state_known=1
-  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green <= 0.5 (value 0) and density_16to0_0 > 1.5 (value 2) and density_20to0_1 > 0.5 (value 1)
+Focus agent: 10
+Decision at sim_time=0.0: switched phase 0 -> 1; Q-values=[-0.0141, -0.011]; state_known=1
+  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green <= 0.5 (value 0) and density_6to10_1 <= 1.5 (value 0) and density_6to10_0 <= 0.5 (value 0)
+Decision at sim_time=5.0: switched phase 0 -> 1; Q-values=[-0.0141, -0.011]; state_known=1
+  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green <= 0.5 (value 0) and density_6to10_1 <= 1.5 (value 0) and density_6to10_0 <= 0.5 (value 0)
+Decision at sim_time=10.0: switched phase 0 -> 1; Q-values=[-0.0205, -0.0123]; state_known=1
+  surrogate (agrees): phase_current <= 0.5 (value 0) and min_green > 0.5 (value 1) and density_9to10_0 <= 1.5 (value 0) and density_6to10_0 <= 1.5 (value 0)
+Decision at sim_time=15.0: switched phase 1 -> 0; Q-values=[-0.0266, -0.0293]; state_known=1
+  surrogate (agrees): phase_current > 0.5 (value 1) and min_green <= 0.5 (value 0) and density_6to10_0 <= 1.5 (value 0) and queue_9to10_0 <= 0.5 (value 0)
+Decision at sim_time=20.0: switched phase 1 -> 0; Q-values=[-0.0105, -0.0242]; state_known=1
+  surrogate (agrees): phase_current > 0.5 (value 1) and min_green > 0.5 (value 1) and density_9to10_0 <= 1.5 (value 0) and density_6to10_0 <= 1.5 (value 0)

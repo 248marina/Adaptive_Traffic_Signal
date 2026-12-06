@@ -21,10 +21,10 @@ def main():
 
     expected = [
         "training_log.csv", "q_tables.pkl", "eval_summary.csv",
-        "eval_timeseries.csv", "decision_log.csv", "xai_summary.txt",
+        "eval_timeseries.csv", "generalization_summary.csv", "decision_log.csv", "xai_summary.txt",
         "xai_focus_importance.png", "xai_feature_group_heatmap.png",
         "xai_focus_tree.png", "xai_example_q_values.png",
-        "training_curves.png", "comparison_bars.png", "queue_timeseries.png",
+        "training_curves.png", "comparison_bars.png", "queue_timeseries.png", "generalization.png",
     ]
     output_dir = os.path.join(os.getcwd(), "member2", "outputs")
     print("output listing:")
