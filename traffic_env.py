@@ -1,3 +1,4 @@
+import sumo_setup
 from sumo_rl import SumoEnvironment
 
 NET_FILE = "sumo_rl/nets/4x4-Lucas/4x4.net.xml"
