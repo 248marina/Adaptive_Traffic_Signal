@@ -1,5 +1,5 @@
 check,detail,result
-member2 eval_summary.csv is reproducible from eval_timeseries.csv,"runs=21, steps per run=[720], max |diff| waiting=9.77e-15, queue=0.00e+00",PASS
+member2 eval_summary.csv is reproducible from eval_timeseries.csv,"runs=21, steps per run=[720], max |diff| waiting=4.44e-16, queue=0.00e+00",PASS
 member2 decision_log.csv holds every per-agent decision of the evaluated runs,34560 rows = 720 steps x 16 agents x 3 seeds (expected 34560),PASS
 member2 training_log.csv holds the 40 training episodes behind the Q-table,"40 episodes, epsilon 0.899 -> 0.0138, mean waiting 2.576 -> 0.498 s",PASS
 member2 Q-table covers the states it was evaluated on,1.2% of the 34560 logged decisions used the unknown-state fallback; the learned table requested a phase change in 73% of decisions,INFO

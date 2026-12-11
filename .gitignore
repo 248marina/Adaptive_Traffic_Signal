@@ -2,3 +2,7 @@
 
 __pycache__/
 *.pyc
+
+# OS and packaging noise
+.DS_Store
+*.egg-info/

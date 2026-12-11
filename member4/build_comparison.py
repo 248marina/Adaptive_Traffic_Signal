@@ -116,8 +116,11 @@ def as_float(value):
 
 
 def mean(values):
+    # math.fsum, not sum: the built-in sum() of floats changed in Python 3.12 (compensated
+    # summation), which moves the last digits of every aggregate. fsum is exactly rounded on
+    # every version, so the tables are identical whichever machine regenerates them.
     values = [v for v in values if not math.isnan(v)]
-    return sum(values) / len(values) if values else float("nan")
+    return math.fsum(values) / len(values) if values else float("nan")
 
 
 def stdev(values):
@@ -125,7 +128,7 @@ def stdev(values):
     if len(values) < 2:
         return float("nan")
     avg = mean(values)
-    return math.sqrt(sum((v - avg) ** 2 for v in values) / (len(values) - 1))
+    return math.sqrt(math.fsum((v - avg) ** 2 for v in values) / (len(values) - 1))
 
 
 def pct_change(new, base):
@@ -378,7 +381,7 @@ def aggregate(runs, key_fields):
             row[metric + "_max"] = max(values)
             if row["n_models"] > 1:
                 per_model = [mean([r[metric] for r in group if r["variant"] == variant])
-                             for variant in {r["variant"] for r in group}]
+                             for variant in sorted({r["variant"] for r in group})]
                 row[metric + "_std_models"] = stdev(per_model)
             else:
                 row[metric + "_std_models"] = float("nan")

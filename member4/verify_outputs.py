@@ -98,6 +98,129 @@ def source_rows():
     return rows
 
 
+AGENT_STEPS_PER_EPISODE = 720 * 16
+
+
+def _improvement_share_90(values):
+    """Index of the first point that has covered 90% of start -> mean(last 10).
+
+    Same rule as member3/plot_learning.py, re-implemented here on purpose: if the rule in
+    convergence_and_cost.py drifts, this check has to notice.
+    """
+    start = values[0]
+    final = mean(values[-10:])
+    if final <= start:
+        return None
+    target = start + 0.9 * (final - start)
+    for index, value in enumerate(values):
+        if value >= target:
+            return index
+    return None
+
+
+def check_convergence_and_cost():
+    checks = []
+
+    # ---- convergence.csv, Q-learning row, from member2/outputs/training_log.csv
+    log = read(os.path.join(M2_DIR, "training_log.csv"))
+    q_values = [-num(row["mean_waiting_time"]) for row in log]
+    q_index = _improvement_share_90(q_values)
+    q_steps = (q_index + 1) * AGENT_STEPS_PER_EPISODE if q_index is not None else None
+    convergence = {row["run"]: row for row in read(os.path.join(OUT_DIR, "convergence.csv"))}
+    written = convergence.get("q-learning", {}).get("agent_steps_to_90pct")
+    checks.append({
+        "check": "convergence.csv: Q-learning 90% point recomputed from training_log.csv",
+        "detail": "%d episodes, recomputed %s, file says %s" % (len(log), q_steps, written),
+        "result": "PASS" if str(q_steps) == str(written) else "FAIL",
+    })
+
+    # ---- convergence.csv, PPO rows, from member3/outputs/progress_*.csv
+    m3_summary = {row["run"]: row["timesteps_to_90pct_of_improvement"]
+                  for row in read(os.path.join(M3_DIR, "convergence_summary.csv"))}
+    bad = []
+    compared = 0
+    for path in sorted(glob.glob(os.path.join(M3_DIR, "progress_*.csv"))):
+        tag = os.path.basename(path)[len("progress_"):-len(".csv")]
+        if "multi" in tag:
+            continue
+        rows = [row for row in read(path) if row.get("ep_rew_mean") not in (None, "", "nan")]
+        if len(rows) < 12:
+            continue
+        steps = _improvement_share_90([num(row["ep_rew_mean"]) for row in rows])
+        value = int(num(rows[steps]["timesteps"])) if steps is not None else None
+        compared += 1
+        in_file = convergence.get("ppo_" + tag, {}).get("agent_steps_to_90pct")
+        if str(value) != str(in_file):
+            bad.append("%s: recomputed %s, convergence.csv %s" % (tag, value, in_file))
+        if str(value) != str(m3_summary.get(tag)):
+            bad.append("%s: recomputed %s, member3 convergence_summary %s"
+                       % (tag, value, m3_summary.get(tag)))
+    checks.append({
+        "check": "convergence.csv: PPO 90% points recomputed from progress_*.csv and matched to member3's own summary",
+        "detail": "%d curves compared; %s" % (compared, bad or "all agree"),
+        "result": "PASS" if not bad else "FAIL",
+    })
+
+    # ---- compute_cost.csv, training time, from member3/outputs/training_time.txt
+    timing = {}
+    with open(os.path.join(M3_DIR, "training_time.txt")) as handle:
+        for line in handle:
+            fields = dict(part.split("=", 1) for part in line.strip().split(",") if "=" in part)
+            if "tag" in fields:
+                timing[fields["tag"]] = (int(fields["timesteps"]), float(fields["train_time_s"]))
+            elif fields.get("timesteps") == "300000" and fields.get("seed") == "42":
+                timing["300000"] = (300000, float(fields["train_time_s"]))
+    cost = {row["model"].replace("ppo_4x4_", ""): row
+            for row in read(os.path.join(OUT_DIR, "compute_cost.csv")) if row["technique"] == "PPO"}
+    bad = []
+    for tag, (steps, seconds) in timing.items():
+        row = cost.get(tag)
+        if row is None:
+            bad.append("%s missing from compute_cost.csv" % tag)
+            continue
+        if int(row["training_agent_steps"]) != steps or abs(num(row["training_time_s"]) - seconds) > 1e-9:
+            bad.append("%s: %s vs %s" % (tag, (row["training_agent_steps"], row["training_time_s"]),
+                                         (steps, seconds)))
+    checks.append({
+        "check": "compute_cost.csv: PPO training times and step counts recomputed from training_time.txt",
+        "detail": "%d tagged runs; %s" % (len(timing), bad or "all agree"),
+        "result": "PASS" if not bad else "FAIL",
+    })
+
+    # ---- compute_cost.csv, evaluation time, from the eval files themselves
+    bad = []
+    for path in glob.glob(os.path.join(M3_DIR, "eval_ppo_4x4_*.csv")):
+        rows = read(path)
+        if "route" in rows[0] and any(row["route"] not in ("4x4c1c2c1c2", "4x4c1c2") for row in rows):
+            continue
+        if "scale" in rows[0] and any(num(row["scale"]) != 1.0 for row in rows):
+            continue
+        tag = rows[0]["model"].replace(".zip", "").replace("ppo_4x4_", "")
+        expected = round(mean([num(row["eval_time_s"]) for row in rows]), 1)
+        row = cost.get(tag)
+        if row is None or abs(num(row["eval_time_per_episode_s"]) - expected) > 1e-9:
+            bad.append("%s: expected %s, file says %s"
+                       % (tag, expected, row["eval_time_per_episode_s"] if row else "missing"))
+    checks.append({
+        "check": "compute_cost.csv: evaluation time per episode recomputed from the eval files",
+        "detail": "%s" % (bad or "all agree"),
+        "result": "PASS" if not bad else "FAIL",
+    })
+
+    # ---- Q-learning's missing wall time is a fact about the sources, not an omission
+    has_q_timing = any("q-learning" in line.lower() or "q_table" in line.lower()
+                       for line in open(os.path.join(M3_DIR, "training_time.txt")).read().splitlines())
+    q_row = [row for row in read(os.path.join(OUT_DIR, "compute_cost.csv")) if row["technique"] == "Q-learning"]
+    ok = bool(q_row) and q_row[0]["training_time_s"] == "not recorded" and not has_q_timing
+    checks.append({
+        "check": "compute_cost.csv: Q-learning's wall time is reported as not recorded because no source records it",
+        "detail": "member3/outputs/training_time.txt has no Q-learning line; compute_cost.csv says %r"
+                  % (q_row[0]["training_time_s"] if q_row else "no row"),
+        "result": "PASS" if ok else "FAIL",
+    })
+    return checks
+
+
 def main():
     long_rows = read(os.path.join(OUT_DIR, "comparison_long.csv"))
     by_method = read(os.path.join(OUT_DIR, "comparison_by_method.csv"))
@@ -199,7 +322,11 @@ def main():
     check(source_row_count == len(long_rows),
           "source rows (%d) == long rows (%d)" % (source_row_count, len(long_rows)))
 
-    print("6. the data checks in data_checks.csv have no FAIL")
+    print("6. convergence.csv and compute_cost.csv recompute from the training logs")
+    for check_row in check_convergence_and_cost():
+        check(check_row["result"] == "PASS", "%s (%s)" % (check_row["check"], check_row["detail"]))
+
+    print("7. the data checks in data_checks.csv have no FAIL")
     failing = [c["check"] for c in checks if c["result"] == "FAIL"]
     check(not failing, "failing checks: %s" % (failing or "none"))
 

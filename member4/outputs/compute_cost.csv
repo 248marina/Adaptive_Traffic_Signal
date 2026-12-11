@@ -1,0 +1,9 @@
+technique,model,training_agent_steps,training_time_s,eval_time_per_episode_s
+Q-learning,q_tables.pkl,460800,not recorded,not recorded
+PPO,ppo_4x4_300000,300000,543.2,nan
+PPO,ppo_4x4_300000_s1,300000,496.9,8.6
+PPO,ppo_4x4_300000_s2,300000,564.1,7.5
+PPO,ppo_4x4_600000_s1,600064,871.8,9.2
+PPO,ppo_4x4_600000_s1_multi,614400,962.5,8.5
+PPO,ppo_4x4_600000_s2,600064,1404.7,9.3
+PPO,ppo_4x4_600000_s2_multi,614400,937.7,10.6

@@ -1,0 +1,6 @@
+run,measure,total_agent_steps,agent_steps_to_90pct,note
+q-learning,-mean waiting time per training episode,460800,195840,epsilon-greedy exploration is still on during these episodes
+ppo_300000_s1,mean episode reward (ep_rew_mean),301056,151552,
+ppo_300000_s2,mean episode reward (ep_rew_mean),301056,208896,
+ppo_600000_s1,mean episode reward (ep_rew_mean),600064,266240,
+ppo_600000_s2,mean episode reward (ep_rew_mean),600064,219136,

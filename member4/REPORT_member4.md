@@ -30,12 +30,13 @@ That is the basis of the significance tests in 4.5.
 
 | Metric | Meaning | Better |
 |---|---|---|
-| `mean_waiting` | mean accumulated waiting time of the vehicles currently in the network (s) | lower |
+| `mean_waiting` | mean over the vehicles currently in the network of SUMO's `getWaitingTime`: the consecutive time the vehicle has been standing (speed below 0.1 m/s, voluntary stops excluded). It resets when the vehicle moves, so it is the current stop time, not the accumulated delay over the trip | lower |
 | `mean_queue` | mean number of halting vehicles per step (speed < 0.1 m/s) | lower |
 | `mean_speed` | mean vehicle speed (m/s) | higher |
 | `throughput` | vehicles that arrived by the end of the episode | higher |
 | `final_backlogged` | vehicles that never managed to enter the network | lower |
 
+Because it resets, `mean_waiting` is a current stop time rather than a trip delay: it cannot be compared with a queueing-theory average delay, and it stays small in absolute terms even when about 20 vehicles are halted. The metric comes from `sumo_rl/environment/env.py` line 428, which calls `traci.vehicle.getWaitingTime`.
 `mean_waiting` only counts vehicles that are already inside the network. A controller that
 keeps vehicles from entering can therefore look good on waiting time; this is why the tables
 always carry throughput and `final_backlogged` next to it, and why section 4.6 turns on it.
@@ -71,7 +72,16 @@ assume the numbers are placeholders.
 ## 4.3 The training demand
 
 Both techniques were trained on this demand, so this is the fairest comparison. Values are
-mean ± sample standard deviation over evaluation seeds 100-102.
+mean ± sample standard deviation over the runs of that row.
+
+Two cautions on reading the ± column and the ranking. (1) For fixed-time, the cyclic plans and
+Q-learning the runs are the three evaluation seeds of one controller, so the spread is evaluation noise only.
+For the PPO rows the runs are models x evaluation seeds (3 x 3 = 9, or 2 x 3 = 6), so the spread also contains
+the difference between training seeds; the significance tests in 4.5 avoid this by averaging the models of a
+family per evaluation seed. (2) "PPO 300k" is the best of the three PPO families on the same evaluation
+seeds (100-102) used for the comparison. The choice of the best family and its evaluation share the seeds,
+so its lead over the 600k families is slightly optimistic; the lead of PPO over Q-learning does not depend on
+that choice, since every PPO family has lower queue length and higher speed than the Q-table.
 
 | method | models | runs | avg waiting (s) | avg halting | avg speed (m/s) | throughput | backlogged |
 |---|---|---|---|---|---|---|---|
@@ -251,7 +261,53 @@ whether the learned controllers beat a 10 s cycle under heavier traffic. Given t
 cycle matches PPO on waiting time at x1.0, that is the single most important missing
 comparison.
 
-## 4.8 Where the comparison is thin
+## 4.8 Convergence
+
+![Convergence](outputs/fig6_convergence.png)
+
+Rewards cannot be overlaid: Q-learning logs the sum of rewards per episode and PPO the mean reward per
+step. The two curves therefore share an x axis (agent-steps, one decision of one traffic light; one
+episode is 720 x 16 = 11,520) and a y quantity that is comparable: the share of the total improvement
+already reached, using the rule of `member3/plot_learning.py` (first point at 90% of the way from the
+start to the mean of the last 10 points). For Q-learning the measured quantity is the (negated) mean
+waiting time of each training episode, for PPO the mean episode reward. `convergence.csv` has the numbers.
+
+| run | quantity | agent-steps in total | agent-steps to 90% of improvement |
+|---|---|---|---|
+| Q-learning | -mean waiting per episode | 460,800 | 195,840 |
+| PPO 300k, seed 1 | ep_rew_mean | 301,056 | 151,552 |
+| PPO 300k, seed 2 | ep_rew_mean | 301,056 | 208,896 |
+| PPO 600k, seed 1 | ep_rew_mean | 600,064 | 266,240 |
+| PPO 600k, seed 2 | ep_rew_mean | 600,064 | 219,136 |
+
+Both techniques reach 90% of their improvement after roughly 150k-270k agent-steps; the sample
+efficiency is similar. The four PPO numbers above are also exactly the ones in `member3/outputs/convergence_summary.csv`, which member 3 computed independently with `plot_learning.py`, so the agreement is a cross-check rather than a coincidence. Two reasons not to read more into it: the Q-learning episodes still include
+epsilon-greedy exploration (epsilon is 0.014 only at the end), and the Q-learning curve is one run, so
+its dip around 200k agent-steps cannot be separated from training noise. The multi-demand PPO runs are
+left out because their demand changes every chunk. Where the curves differ is the ceiling, not the speed:
+the evaluation in 4.3 shows that PPO ends with a lower queue.
+
+## 4.9 Compute cost
+
+| technique | model | training agent-steps | training time (s) | evaluation time per episode (s) |
+|---|---|---|---|---|
+| Q-learning | `q_tables.pkl` | 460,800 | not recorded | not recorded |
+| PPO | `ppo_4x4_300000` | 300,000 | 543 | not recorded |
+| PPO | `ppo_4x4_300000_s1` | 300,000 | 497 | 8.6 |
+| PPO | `ppo_4x4_300000_s2` | 300,000 | 564 | 7.5 |
+| PPO | `ppo_4x4_600000_s1` | 600,064 | 872 | 9.2 |
+| PPO | `ppo_4x4_600000_s2` | 600,064 | 1405 | 9.3 |
+| PPO | `ppo_4x4_600000_s1_multi` | 614,400 | 963 | 8.5 |
+| PPO | `ppo_4x4_600000_s2_multi` | 614,400 | 938 | 10.6 |
+
+Source: `member3/outputs/training_time.txt` and the `eval_time_s` column of member 3's evaluation files
+(`compute_cost.csv`). The PPO times are wall-clock times on the author's machine, and the 600k seed 2
+run took 1.6x as long as seed 1 for the same number of steps, so differences of this size are machine
+load, not algorithm. The evaluation time is per episode, meaning 3600 s of simulated traffic. Q-learning's wall time was never logged, so the **time** comparison between the two
+techniques is open; what can be compared is the number of agent-steps, and there Q-learning (460,800) sits
+between the 300k and 600k PPO models.
+
+## 4.10 Where the comparison is thin
 
 | Gap | Why it matters | What would close it |
 |---|---|---|
@@ -259,11 +315,11 @@ comparison.
 | One Q-table, no training-seed spread | Q-learning's spread is evaluation noise only; PPO has 3 training seeds | Retrain the Q-table with 2-3 different exploration seeds and evaluate each |
 | Baselines have one seed on 4x4c1 / 4x4c2 | No paired test is possible off the training demand | Set `EVAL_SEEDS = [100, 101, 102]` and `GEN_SEED` per seed in `member2/config.py`, rerun `evaluate.py` |
 | No baselines at x0.8 / x1.2 | The demand-level section ranks PPO variants only | Add a `--scale` argument to `member2/evaluate.py` (mirroring `member3/eval_ppo.py`) and rerun the baselines |
-| Q-learning's training wall time is not recorded | The compute cost of the two techniques cannot be compared | Add a timer to `member2/train_qlearning.py`, like `member3/outputs/training_time.txt` |
+| Q-learning's training and evaluation wall time are not recorded | The time comparison in 4.9 has no Q-learning row | Add a timer to `member2/train_qlearning.py` and `member2/evaluate.py`, like `member3/outputs/training_time.txt`, then rerun `convergence_and_cost.py` |
 | 4x4c1 demand is stochastic | Two controllers do not see the same vehicles | Treat 4x4c1 numbers as indicative; rely on the deterministic scenarios for paired claims |
 | `README_member2.md` says the results do not exist | A reader will not trust the tables | Update that paragraph (section 4.2) |
 
-## 4.9 Conclusions for the report
+## 4.11 Conclusions for the report
 
 - On the training demand, **PPO is the best controller on every metric**: 0.40 s average
   waiting, 20.9 halting vehicles, 9.50 m/s, 9386 vehicles arrived, none left outside. It beats
@@ -281,6 +337,7 @@ comparison.
 - **The ranking is demand-dependent.** On 4x4c2 the short-cycle and Q-learning policies look
   good on waiting time only because they leave 1755-2101 of 9600 vehicles outside the network.
   Any comparison in the report must report throughput and backlog next to waiting time.
+- **Convergence is similar; the difference is the ceiling.** Q-learning and PPO both reach 90% of their improvement after about 150k-270k agent-steps (4.8). The time cost cannot be compared yet because Q-learning's wall time was not recorded (4.9).
 - **Longer PPO training did not help** on the training demand, and the multi-demand models
   pay for their robustness with a worse result on the training demand (0.531 vs 0.401 s) while
   being the best at x1.2 traffic.

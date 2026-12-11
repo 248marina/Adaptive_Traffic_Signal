@@ -17,6 +17,7 @@ reproducible on any machine, with or without SUMO installed.
 | `make_plots.py` | Draws the five report figures from the tables. |
 | `verify_outputs.py` | Independent second pass: re-reads the source CSVs and proves every number in the tables traces back to them. |
 | `check_route_files.py` | Prints how many vehicles each demand file releases in a 3600 s episode (this is why `4x4c1c2` counts as the training demand). |
+| `convergence_and_cost.py` | Learning-curve comparison on a common x axis (agent-steps) and the training/evaluation time table: `fig6_convergence.png`, `convergence.csv`, `compute_cost.csv`. |
 | `REPORT_member4.md` | The report-ready evaluation and comparison section, with the tables and the honest reading. |
 | `outputs/` | Generated tables (`*.csv`, `tables.md`) and figures (`fig*.png`). |
 
@@ -30,6 +31,7 @@ Windows (PowerShell):
 ```powershell
 .\.venv\Scripts\python.exe member4\build_comparison.py
 .\.venv\Scripts\python.exe member4\make_plots.py
+.\.venv\Scripts\python.exe member4\convergence_and_cost.py
 .\.venv\Scripts\python.exe member4\verify_outputs.py
 .\.venv\Scripts\python.exe member4\check_route_files.py
 ```
@@ -39,6 +41,7 @@ Linux / macOS:
 ```bash
 python member4/build_comparison.py
 python member4/make_plots.py
+python member4/convergence_and_cost.py
 python member4/verify_outputs.py
 python member4/check_route_files.py
 ```
@@ -84,6 +87,19 @@ error rather than being silently dropped, so a new run cannot disappear from the
   no standard deviation and is marked `n/a`.
 - Significance uses a **paired** t-test on evaluation seeds 100/101/102. The evaluation seed
   is the same demand realisation for every method, which is what makes pairing valid.
+
+## What is tracked in git and why
+
+`member2/outputs/*.csv`, `member2/outputs/q_tables.pkl` and `member3/outputs/*` are kept in the
+repository on purpose: they are the evidence behind every table in this folder, and
+`build_comparison.py` reads them instead of re-running SUMO. Without them this folder cannot be
+reproduced on a machine that has no simulator, and the numbers in the report could not be checked.
+They are large, and that is the trade-off we chose.
+
+`.gitignore` keeps out what is regenerated or machine-specific: `.venv/`, `__pycache__/`, `*.pyc`,
+`.DS_Store`, `*.egg-info/`. It does not untrack anything that is already committed, so the
+`__pycache__` and `sumo_rl.egg-info` files that are in the history stay there; removing them is a
+separate cleanup that touches every member's folders.
 
 ## Notes and limits
 
