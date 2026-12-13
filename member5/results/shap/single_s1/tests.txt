@@ -1,0 +1,44 @@
+[single_s1] decisions logged: 34560  | with min_green passed (decisions that really take effect): 17702 (51.2%)
+  agent asks to switch phase in 94.9% of the real decisions
+  phase_is_0 / phase_is_1 balance: 50.0% / 50.0%
+
+=== target = switch ===  base value (avg prediction on background) = 0.949
+global importance (mean |SHAP|, in probability units):
+  phase_is_1         0.0995
+  density_ph1_laneA  0.0299
+  density_ph0_laneA  0.0282
+  density_ph0_laneB  0.0277
+  density_ph1_laneB  0.0266
+  queue_ph1_laneA    0.0100
+  phase_is_0         0.0095
+  queue_ph0_laneB    0.0087
+  queue_ph1_laneB    0.0082
+  queue_ph0_laneA    0.0081
+  min_green_passed   0.0000
+
+tests for target=switch:
+  A additivity: max |sum(SHAP)+base-pred| = 0.0000  -> PASS
+  B ranking stability: Spearman vs smaller background = 0.95 (top-3 overlap 3/3); vs held-out seed 102 = 0.93 (top-3 overlap 2/3) -> PASS
+  C faithfulness: shuffling top-3 features changes the output by 0.459 on average, bottom-3 by 0.003  (ratio 178.5x) -> PASS
+  D direction (Spearman feature value vs its SHAP): queue_ph1_laneA:-0.17, phase_is_0:+0.12, density_ph1_laneA:+0.11, density_ph1_laneB:+0.08, density_ph0_laneB:+0.07, queue_ph0_laneB:-0.06
+
+=== target = phase1 ===  base value (avg prediction on background) = 0.501
+global importance (mean |SHAP|, in probability units):
+  density_ph1_laneA  0.1415
+  density_ph0_laneA  0.1355
+  density_ph0_laneB  0.1214
+  density_ph1_laneB  0.1177
+  phase_is_1         0.0309
+  phase_is_0         0.0304
+  queue_ph1_laneA    0.0202
+  queue_ph0_laneA    0.0070
+  queue_ph0_laneB    0.0055
+  queue_ph1_laneB    0.0046
+  min_green_passed   0.0000
+
+tests for target=phase1:
+  A additivity: max |sum(SHAP)+base-pred| = 0.0000  -> PASS
+  B ranking stability: Spearman vs smaller background = 0.98 (top-3 overlap 3/3); vs held-out seed 102 = 1.00 (top-3 overlap 3/3) -> PASS
+  C faithfulness: shuffling top-3 features changes the output by 0.399 on average, bottom-3 by 0.002  (ratio 257.4x) -> PASS
+  D direction (Spearman feature value vs its SHAP): density_ph0_laneA:-0.95, density_ph0_laneB:-0.95, density_ph1_laneB:+0.94, density_ph1_laneA:+0.94, phase_is_0:-0.87, phase_is_1:-0.87
+  E rule 'green to the busier pair of lanes' (by density): policy agrees in 98.8% of decisions, 100.0% when the density gap is large (top 25%)  [chance = 50%]
