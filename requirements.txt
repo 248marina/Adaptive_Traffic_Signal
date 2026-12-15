@@ -1,0 +1,30 @@
+# Install for the whole project (Python 3.11):
+#   pip install -r requirements.txt
+#   pip install -e .          # installs the sumo_rl package that is in this repository
+#
+# SUMO is four packages and they must all be the same release, otherwise libsumo
+# cannot load and every script silently falls back to slower traci:
+eclipse-sumo==1.29.0
+libsumo==1.29.0
+sumolib==1.29.0
+traci==1.29.0
+sumo-data==1.29.0
+
+# Numerical and plotting stack: versions recorded in requirements_member2.txt,
+# which is the pip freeze of the machine member 2 ran the Q-learning experiments on.
+numpy==2.4.6
+pandas==3.1.2
+scipy==1.17.1
+matplotlib==3.11.2
+scikit-learn==1.9.1
+pillow==13.0.0
+
+# Environment and RL libraries. No exact version was recorded for these, so they
+# are given as minimums; stable-baselines3 pulls in torch by itself.
+gymnasium==1.4.0
+pettingzoo==1.28.0
+stable-baselines3>=2.3
+supersuit>=3.9
+
+# SHAP explanations (member 5)
+shap>=0.44

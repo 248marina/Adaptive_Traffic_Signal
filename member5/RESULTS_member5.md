@@ -22,7 +22,7 @@ Setup: 4 PPO models of member3 (single demand seeds 1,2; multi demand seeds 1,2)
 |---|---|
 | A additivity, sum(SHAP)+base = prediction | max gap 0.0000 |
 | B ranking stability (other background size, held-out seed) | Spearman 0.93-1.00, top-3 overlap 2/3 to 3/3 |
-| C faithfulness, shuffle top-3 vs bottom-3 features | 17x to 313x larger output change for the top-3 |
+| C faithfulness, shuffle top-3 vs bottom-3 features | 17x to 257x larger output change for the top-3 |
 | D direction (feature value vs SHAP) | logical, see finding 2 |
 | E simple rule agreement | 88.5%-99.2% (chance 50%) |
 | Model copy equals member3's eval | max relative difference 1.4e-16 |

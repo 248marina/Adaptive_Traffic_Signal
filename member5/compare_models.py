@@ -1,8 +1,8 @@
-"""Compare SHAP results of several PPO models (reads results/shap/<tag>/). Run: python -m member5.compare_models"""
+"""Compare SHAP results of several PPO models (reads member5/results/shap/<tag>/). Run: python -m member5.compare_models"""
 import json, os
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt, numpy as np, pandas as pd
-TAGS = ["single_s1", "single_s2", "multi_s1", "multi_s2"]; R = "results/shap"
+TAGS = ["single_s1", "single_s2", "multi_s1", "multi_s2"]; R = "member5/results/shap"
 grp = lambda f: "phase" if f.startswith("phase") else ("density" if f.startswith("density") else ("queue" if f.startswith("queue") else "min_green"))
 rows = []
 for t in TAGS:

@@ -18,7 +18,8 @@ python -m member5.compare_models
 | `shap_ppo.py` | Logs the agent's decisions in SUMO, runs SHAP (KernelExplainer), plots, runs tests A-E. |
 | `compare_models.py` | Table + figure comparing the four models. |
 
-Outputs are in `results/shap/<tag>/` (plots, CSVs, `tests.txt`).
+Outputs are in `member5/results/shap/<tag>/` (plots, CSVs, `tests.txt`), which is where the
+committed results already are.
 
 Feature names: in all 16 junctions green phase 0 serves lanes 0,1 and green phase 1 serves lanes 2,3
 (checked on the real environment), so `ph0_laneA/B` = lanes of phase 0, `ph1_laneA/B` = lanes of phase 1.

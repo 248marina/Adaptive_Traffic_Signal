@@ -7,7 +7,7 @@ Targets explained (both are probabilities of the model's own policy):
     switch : P(the light changes to the other green phase)  <- main one, "why change the light?"
     phase1 : P(policy picks green phase 1)
 
-Outputs in results/shap/<tag>/ : decisions.csv, shap_<target>.csv, importance_<target>.csv,
+Outputs in member5/results/shap/<tag>/ : decisions.csv, shap_<target>.csv, importance_<target>.csv,
 plots (bar / beeswarm / waterfall / dependence), tests.txt
 Uses member5/np_policy.py (pure numpy, validated to reproduce member3's eval exactly).
 """
@@ -23,7 +23,7 @@ ap.add_argument("--route", default=None)
 ap.add_argument("--background", type=int, default=50)
 ap.add_argument("--explain", type=int, default=400)
 ap.add_argument("--nsamples", type=int, default=300)
-ap.add_argument("--out", default="results/shap")
+ap.add_argument("--out", default="member5/results/shap")
 a = ap.parse_args()
 os.environ["LIBSUMO_AS_TRACI"] = "1"
 

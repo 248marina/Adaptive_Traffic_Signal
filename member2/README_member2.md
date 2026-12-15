@@ -23,6 +23,30 @@ Files:
 - `test_checks.py`: plain-assert test gates.
 - `outputs/`: generated CSV, PKL, text, and PNG files.
 
-## Real results
+## Results
 
-The SUMO executable and Libsumo DLL are currently blocked by this Windows Application Control policy, so no real simulation or result table is available in this environment. The result table and limitations must be updated only after a command run that starts SUMO successfully.
+The files in `outputs/` are real SUMO episodes, not placeholders:
+
+- `eval_summary.csv` recomputes from `eval_timeseries.csv` (720 steps per run, 21 runs) to 1e-14 s
+  on waiting time and 0 on queue length.
+- `decision_log.csv` holds all 34,560 per-agent decisions of the three evaluation seeds
+  (720 steps x 16 signals x 3 seeds).
+- `training_log.csv` holds the 40 training episodes behind `q_tables.pkl`, with epsilon falling
+  from 0.899 to 0.014.
+- 1.2% of the evaluated decisions fell back to the round-robin rule, so the policy that was
+  measured is the learned one.
+
+`member4/build_comparison.py` re-runs those checks and `member4/REPORT_member4.md` section 4.2
+records what they do and do not prove. Headline numbers on the training demand (evaluation seeds
+100-102): Q-learning 0.52 s mean waiting and 32.8 halting vehicles, against 6.91 s and 124.6 for
+the network's default fixed-time program and 0.43 s / 34.7 for a hand-written 10 s cyclic plan.
+Q-learning does not beat that cyclic plan on waiting time; section 4.5 of the report has the paired
+tests.
+
+## Running it here
+
+`common.py` sets `LIBSUMO_AS_TRACI` and falls back to plain traci when libsumo cannot load, so the
+same code runs with or without libsumo (about 6x slower without). If SUMO itself is blocked by an
+application-control policy, `verify_setup` fails and no episode can run at all; the committed
+results above are the record of the runs that were made, and `verify_setup` is the first command
+to run on a new machine.
