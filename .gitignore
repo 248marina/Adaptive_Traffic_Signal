@@ -6,3 +6,8 @@ __pycache__/
 # OS and packaging noise
 .DS_Store
 *.egg-info/
+
+# dashboard
+node_modules/
+dist/
+__pycache__/

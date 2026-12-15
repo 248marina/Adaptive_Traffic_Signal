@@ -16,6 +16,7 @@ folders do not import from each other; the shared environment is `traffic_env.py
 | `member4/` | Evaluation and comparison of both techniques: one unified table, paired significance tests, convergence and compute cost, the report figures and the report section. See `member4/README_member4.md`. |
 | `member5/` | SHAP explanations of the PPO policy (member 3's models), with faithfulness, stability and direction tests. See `member5/README_member5.md`. |
 | `docs/` | `DATA_DICTIONARY.md`: every result file in the repository, column by column. |
+| `dashboard/` | React + FastAPI dashboard over the result files: comparison per demand pattern, significance tests, learning curves, SHAP findings, data audit. Needs no SUMO. See `dashboard/README.md`. |
 
 ## Environment and multi-agent design
 
@@ -74,9 +75,22 @@ plain rule "give green to the busier pair of lanes" in 88.5-99.2% of decisions. 
 surrogate explanations reach a mean held-out fidelity of 0.84 against a 0.54 majority baseline,
 with three of the 16 junctions too low to trust (`member2/outputs/xai_summary.txt`).
 
-## Demo
+## Demo and dashboard
 
-The live demo is SUMO's own GUI; the repository has no separate dashboard.
+Two things can be shown, and they answer different questions.
+
+`dashboard/` is a React frontend with a FastAPI backend over the result files in this repository.
+It shows the comparison per demand pattern with the run-to-run spread, the paired significance
+tests with their intervals, the learning curves and compute cost, the SHAP findings, and an audit
+page listing every file it reads with the project's own consistency checks. It reads the
+committed CSVs, so it needs no SUMO and no GPU. Two commands, in `dashboard/README.md`:
+
+```powershell
+cd dashboard\backend  && pip install -r requirements.txt && python -m uvicorn app.main:app --port 8000
+cd dashboard\frontend && npm install && npm run dev
+```
+
+For the simulator itself, SUMO's own GUI:
 
 - `build_env.py` opens `4x4.net.xml` in `sumo-gui` and steps it with random actions for 500 steps,
   which shows the 16 junctions switching.
@@ -118,6 +132,7 @@ Then follow the README of the folder you need:
 | `member3/` | `python -m member3.train_ppo --timesteps 300000 --seed 1 --libsumo`, then `python -m member3.eval_ppo --model member3/models/ppo_4x4_300000_s1.zip --libsumo` | yes |
 | `member4/` | `python member4/build_comparison.py`, then `make_plots.py`, `convergence_and_cost.py`, `verify_outputs.py` | no |
 | `member5/` | `python -m member5.validate_policy --model member3/models/ppo_4x4_300000_s1.zip --expected member3/outputs/eval_ppo_4x4_300000_s1.csv`, then `python -m member5.shap_ppo --model ... --tag single_s1`, then `python -m member5.compare_models` | yes |
+| `dashboard/` | `python -m uvicorn app.main:app --port 8000` in `dashboard/backend`, `npm run dev` in `dashboard/frontend` | no |
 
 `member4/` needs no simulator: it reads the result files that are committed in
 `member2/outputs/` and `member3/outputs/`, and `member4/verify_outputs.py` exits 0 only when every
