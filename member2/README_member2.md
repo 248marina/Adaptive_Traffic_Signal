@@ -36,6 +36,13 @@ The files in `outputs/` are real SUMO episodes, not placeholders:
 - 1.2% of the evaluated decisions fell back to the round-robin rule, so the policy that was
   measured is the learned one.
 
+One row does not reproduce: `random` draws its actions from the gymnasium action space, which the
+evaluation seed does not seed, so a rerun draws different actions and lands on a different waiting
+time. Every other row of `eval_summary.csv` (fixed-time, the four cyclic plans, Q-learning)
+reproduces exactly: we re-ran all 21 runs on a Linux machine with libsumo 1.29 and got the same
+numbers to the last digit, the random rows being the only exceptions. To make `random`
+reproducible too, seed the action space in `evaluate.py` (`env.action_spaces(ts).seed(seed)`).
+
 `member4/build_comparison.py` re-runs those checks and `member4/REPORT_member4.md` section 4.2
 records what they do and do not prove. Headline numbers on the training demand (evaluation seeds
 100-102): Q-learning 0.52 s mean waiting and 32.8 halting vehicles, against 6.91 s and 124.6 for

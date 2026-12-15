@@ -103,6 +103,12 @@ separate cleanup that touches every member's folders.
 
 ## Notes and limits
 
+- The `random` baseline is the one row that does not reproduce: `member2/evaluate.py` samples its
+  actions from the gymnasium action space, which the evaluation seed does not seed, so a rerun
+  draws different actions (we saw 2.45-2.65 s on the three seeds where the committed file has
+  2.64-3.10 s). It changes no conclusion: `random` is worse than every cyclic plan and every
+  learned controller on this demand. The other 18 runs of the training demand reproduce exactly on
+  another machine.
 - `4x4c1c2.rou.xml` and `4x4c1c2c1c2.rou.xml` release the same 9600 vehicles inside a 3600 s
   episode (`check_route_files.py`), so a run on either is counted as the training demand.
 - `4x4c1.rou.xml` uses `probability="0.35"` flows, so its demand is stochastic. Two

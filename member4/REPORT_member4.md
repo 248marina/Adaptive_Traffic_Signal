@@ -318,6 +318,7 @@ between the 300k and 600k PPO models.
 | Q-learning's training and evaluation wall time are not recorded | The time comparison in 4.9 has no Q-learning row | Add a timer to `member2/train_qlearning.py` and `member2/evaluate.py`, like `member3/outputs/training_time.txt`, then rerun `convergence_and_cost.py` |
 | 4x4c1 demand is stochastic | Two controllers do not see the same vehicles | Treat 4x4c1 numbers as indicative; rely on the deterministic scenarios for paired claims |
 | `README_member2.md` says the results do not exist | A reader will not trust the tables | Update that paragraph (section 4.2) |
+| The `random` baseline does not reproduce | Its actions come from an unseeded action-space sampler, so a rerun of `member2/evaluate.py` lands on a different waiting time for that row only (2.45-2.65 s on the three seeds against the 2.64-3.10 s in the file). No conclusion depends on it: `random` is worse than every cyclic plan and every learned controller | Seed the action space (`env.action_spaces(ts).seed(seed)`) in `member2/evaluate.py` and rerun that one method |
 
 ## 4.11 Conclusions for the report
 
