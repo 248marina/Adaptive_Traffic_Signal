@@ -319,7 +319,13 @@ def main():
         a = [mean([num(r[metric]) for r in per_seed[(s, a_name)]]) for s in seeds]
         b = [mean([num(r[metric]) for r in per_seed[(s, b_name)]]) for s in seeds]
         result = stats.ttest_rel(a, b)
-        row = [r for r in significance if r["contrast"] == contrast and r["metric"] == metric][0]
+        matches = [r for r in significance if r["contrast"] == contrast and r["metric"] == metric]
+        if not matches:
+            check(False, "%s / %s: significance.csv has no row for this contrast, so it cannot be re-derived. "
+                         "The analysis outputs were probably rebuilt from a smaller run: restore them with "
+                         "git checkout -- comparison_analysis/outputs qlearning_agent/outputs" % (contrast, metric))
+            continue
+        row = matches[0]
         check(close(float(result.statistic), num(row["t"]), 1e-6) and close(float(result.pvalue), num(row["p"]), 1e-12),
               "%s / %s: t=%.4f p=%.6f matches significance.csv" % (contrast, metric, result.statistic, result.pvalue))
 

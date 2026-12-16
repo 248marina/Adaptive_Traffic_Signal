@@ -654,8 +654,16 @@ def main():
     def write_rows(name, rows):
         if not rows:
             return
+        # Union of the keys, in first-seen order: a partial run (for example
+        # qlearning_agent.run_all --quick) leaves some contrasts without paired seeds, and those
+        # rows carry fewer columns than the rest.
+        fieldnames = []
+        for row in rows:
+            for key in row:
+                if key not in fieldnames:
+                    fieldnames.append(key)
         with open(os.path.join(OUT_DIR, name), "w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()), lineterminator="\n")
+            writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
 
