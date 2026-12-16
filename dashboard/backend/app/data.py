@@ -1,7 +1,8 @@
 """Reads the repository's result files into the shapes the dashboard renders.
 
 Nothing here invents a number. Every value comes from a committed CSV in
-member2/ ... member5/, and every derived figure (a percentage, a verdict, a
+qlearning_agent/, ppo_agent/, comparison_analysis/ and explainability/,
+and every derived figure (a percentage, a verdict, a
 ranking) is computed from those values on each request.
 """
 from __future__ import annotations
@@ -105,7 +106,7 @@ def comparison_rows(scenario: str | None = None) -> dict[str, Any]:
                     "n_models": int(num(row.get("n_models")) or 0),
                     "eval_seeds": [int(s) for s in re.findall(r"\d+", row.get("eval_seeds") or "")],
                     "metrics": metrics,
-                    "source": "member4/outputs/comparison_by_method.csv",
+                    "source": "comparison_analysis/outputs/comparison_by_method.csv",
                 }
             )
     else:

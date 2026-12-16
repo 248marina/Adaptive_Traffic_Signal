@@ -1,0 +1,25 @@
+{
+  "created_at": "2026-12-17 00:18:31",
+  "network": "sumo_rl/nets/4x4-Lucas/4x4.net.xml",
+  "route": "sumo_rl/nets/4x4-Lucas/4x4c1c2c1c2.rou.xml",
+  "seconds": 3600,
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "methods": [
+    "fixed-time",
+    "cyclic-10s",
+    "q-learning",
+    "ppo"
+  ],
+  "q_table": "qlearning_agent/outputs/q_tables.pkl",
+  "q_table_sha256": "580be9aaac5780c5281bb3f7aa424bcaeeee721d79cea6250128046e476a5b24",
+  "model": "ppo_agent/models/ppo_4x4_300000_s1.zip",
+  "model_sha256": "13664386ef48a3559341fa528924011220fb18a99de4f0a63c9b6857815e945b",
+  "python": "3.14.10",
+  "libsumo": true,
+  "wall_clock_seconds": 67.2,
+  "note": "Metrics are episode means from the same simulation settings for every method. Training reward is not comparable across methods and is not reported here."
+}

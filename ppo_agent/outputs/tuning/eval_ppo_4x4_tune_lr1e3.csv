@@ -1,0 +1,2 @@
+method,model,route,scale,seed,mean_waiting,mean_queue,mean_total_waiting,mean_speed,throughput,final_backlogged,eval_time_s
+ppo,ppo_4x4_tune_lr1e3.zip,4x4c1c2c1c2,1.0,100,0.3937468041007913,30.333333333333332,99.65,7.929451136422448,1340,0,0.7

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Adaptive Traffic Signal Control · 4×4 SUMO grid</title>
+<style>
+  :root {
+    --bg: #070C15;
+    --panel: #0E1626;
+    --panel-2: #121C2E;
+    --line: rgba(120, 145, 180, 0.18);
+    --text: #E8EDF5;
+    --muted: #8CA0BC;
+    --green: #22E39A;
+    --amber: #FFB020;
+    --red: #FF4D63;
+    --cyan: #38BDF8;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(56,189,248,0.10), transparent 60%),
+      radial-gradient(900px 500px at 90% 0%, rgba(34,227,154,0.08), transparent 55%),
+      var(--bg);
+  }
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 18px 26px 14px 26px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(18,28,46,0.85), rgba(7,12,21,0.2));
+  }
+  .mark { width: 40px; height: 40px; border-radius: 11px; background: #0B1322; border: 1px solid var(--line);
+    display: grid; place-items: center; box-shadow: 0 0 22px rgba(56,189,248,0.14); }
+  .mark span { display: block; width: 9px; height: 9px; border-radius: 50%; margin: 1.5px auto; }
+  .mark .r { background: var(--red); opacity: 0.35; }
+  .mark .a { background: var(--amber); opacity: 0.35; }
+  .mark .g { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .titles h1 { margin: 0; font-size: 19px; letter-spacing: 0.2px; font-weight: 650; }
+  .titles p { margin: 3px 0 0 0; font-size: 12.5px; color: var(--muted); letter-spacing: 0.3px; }
+  .badge {
+    margin-left: auto; font-size: 11.5px; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--cyan); border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08);
+    padding: 7px 12px; border-radius: 999px;
+  }
+  nav { display: flex; gap: 6px; padding: 12px 26px 0 26px; }
+  nav button {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 9px 16px; border-radius: 10px 10px 0 0; font-size: 13.5px; cursor: pointer;
+    font-family: inherit; letter-spacing: 0.2px;
+  }
+  nav button.active { color: var(--text); background: var(--panel); border-color: var(--line); border-bottom-color: transparent; }
+  nav a.navlink {
+    margin-left: auto; align-self: center; color: #7fe3b6; text-decoration: none; font-size: 12.5px;
+    border: 1px solid rgba(34,227,154,0.35); background: rgba(34,227,154,0.08);
+    padding: 7px 13px; border-radius: 999px; letter-spacing: 0.2px;
+  }
+  nav a.navlink:hover { background: rgba(34,227,154,0.16); }
+  main { padding: 0 26px 30px 26px; }
+  .tab { display: none; }
+  .tab.shown { display: block; }
+
+  .scene-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 16px; margin-top: 14px; }
+  .stage { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  #view { display: block; width: 100%; height: clamp(380px, 58vh, 720px); }
+  .hud { position: absolute; left: 16px; top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: rgba(8,14,24,0.72); border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 11px; font-size: 12px; color: var(--muted); backdrop-filter: blur(6px);
+  }
+  .chip b { color: var(--text); font-weight: 600; font-size: 13px; margin-left: 6px; }
+  .chip.time b { color: var(--cyan); }
+  .chip.focus b { color: var(--green); font-size: 12px; }
+  .speed-note { font-size: 11.5px; color: var(--muted); letter-spacing: 0.3px; white-space: nowrap; }
+  .controls {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; row-gap: 8px;
+    border-top: 1px solid var(--line); background: rgba(9,15,26,0.9);
+  }
+  .controls button {
+    font-family: inherit; font-size: 12.5px; color: var(--text); cursor: pointer;
+    background: #16223A; border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px;
+  }
+  .controls button.active { background: rgba(34,227,154,0.16); border-color: rgba(34,227,154,0.45); color: var(--green); }
+  #scrub { flex: 1; accent-color: var(--green); }
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h3 { margin: 0 0 10px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); font-weight: 600; }
+  .method-btn {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    font-family: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+    background: #131E31; color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 11px 13px; margin-bottom: 8px;
+  }
+  .method-btn:last-child { margin-bottom: 0; }
+  .method-btn.active { border-color: rgba(34,227,154,0.55); background: rgba(34,227,154,0.10); }
+  .method-btn small { color: var(--muted); font-size: 11.5px; }
+  .live { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .live div { background: #101B2D; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .live span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  .live strong { font-size: 16px; font-weight: 600; }
+  #spark { width: 100%; height: 52px; display: block; margin-top: 4px; }
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+
+  .results-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  td { padding: 10px; border-bottom: 1px solid rgba(120,145,180,0.10); }
+  td:first-child { font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  .metric-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .metric-tabs button {
+    font-family: inherit; font-size: 12px; cursor: pointer; color: var(--muted);
+    background: #131E31; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+  }
+  .metric-tabs button.active { color: var(--text); border-color: rgba(56,189,248,0.5); background: rgba(56,189,248,0.12); }
+  .bar-row { display: grid; grid-template-columns: 108px 1fr 84px; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 12.5px; }
+  .bar-label { color: var(--text); }
+  .bar-track { height: 9px; background: #101B2D; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.45s ease; }
+  .bar-value { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  #metric-defs { margin: 14px 0 0 0; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+  #metric-defs code { color: var(--cyan); font-size: 11px; }
+
+  .how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+  .how .card h2 { font-size: 15px; margin: 0 0 8px 0; }
+  .how p, .how li { font-size: 13px; line-height: 1.65; color: #C6D2E4; }
+  .how ul { margin: 8px 0 0 0; padding-left: 18px; }
+  .how code { background: #0B1424; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 12px; color: var(--cyan); }
+  .kv { display: grid; grid-template-columns: 132px 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .kv span { color: var(--muted); }
+  footer { padding: 0 26px 26px 26px; color: var(--muted); font-size: 11.5px; }
+  .scene-wrap > *, .results-grid > *, .how > * { min-width: 0; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .table-scroll table { min-width: 480px; }
+  main > .note, footer { max-width: 118ch; }
+  @media (max-width: 1080px) {
+    .scene-wrap, .results-grid, .how { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 14px 16px 12px 16px; flex-wrap: wrap; row-gap: 10px; }
+    .titles h1 { font-size: 17px; }
+    .titles p { font-size: 11.5px; }
+    .badge { margin-left: 0; order: 3; width: auto; text-align: left; padding: 5px 9px; font-size: 10px; }
+    nav { padding: 10px 16px 0 16px; flex-wrap: wrap; row-gap: 6px; }
+    nav button { padding: 8px 12px; font-size: 12.5px; }
+    nav a.navlink { margin-left: 0; }
+    main { padding: 0 16px 22px 16px; }
+    footer { padding: 0 16px 22px 16px; }
+    #view { height: clamp(320px, 50vh, 470px); min-height: 320px; }
+    .hud { position: static; padding: 8px 10px; gap: 6px; border-bottom: 1px solid var(--line);
+      background: rgba(9,15,26,0.92); flex-wrap: nowrap; overflow-x: auto; }
+    .chip { padding: 5px 8px; font-size: 11px; }
+    .chip b { font-size: 12px; }
+    .hud .chip:nth-child(4), .hud .chip:nth-child(5) { display: none; }
+    .controls { padding: 10px 10px; }
+    .controls button { padding: 7px 10px; font-size: 12px; }
+    #scrub { flex-basis: 100%; min-width: 100%; order: 10; }
+    .bar-row { grid-template-columns: 88px 1fr 66px; font-size: 11.5px; }
+    .kv { grid-template-columns: 104px 1fr; }
+    .card { padding: 14px; }
+    .results-grid, .how { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark" aria-hidden="true"><div><span class="r"></span><span class="a"></span><span class="g"></span></div></div>
+  <div class="titles">
+    <h1>Adaptive Traffic Signal Control</h1>
+    <p>4×4 SUMO grid · 16 signalised junctions · reinforcement learning vs fixed-time</p>
+  </div>
+  <div class="badge">Local viewer · real replay</div>
+</header>
+
+<nav>
+  <button data-tab="scene" class="active">Scene</button>
+  <button data-tab="results">Results</button>
+  <button data-tab="how">How it works</button>
+  <a class="navlink" href="view3d.html">3D view &rarr;</a>
+</nav>
+
+<main>
+  <!-- ------------------------------------------------------------- SCENE -->
+  <section id="scene" class="tab shown">
+    <div class="scene-wrap">
+      <div class="stage">
+        <canvas id="view"></canvas>
+        <div class="hud">
+          <div class="chip time">simulation time <b id="hud-time">0 s</b></div>
+          <div class="chip">waiting <b id="hud-waiting">0</b></div>
+          <div class="chip">stopped <b id="hud-queue">0</b></div>
+          <div class="chip">arrived <b id="hud-arrived">0</b></div>
+          <div class="chip">avg speed <b id="hud-speed">0</b></div>
+          <div class="chip focus">signal <b id="hud-focus">–</b></div>
+        </div>
+        <div class="controls">
+          <button id="play">❚❚ Pause</button>
+          <button data-speed="0.5">0.5×</button>
+          <button data-speed="1" class="active">1×</button>
+          <button data-speed="2">2×</button>
+          <button data-speed="4">4×</button>
+          <span style="width:10px"></span>
+          <button data-view="grid" class="active">Whole grid</button>
+          <button data-view="closeup">Close-up</button>
+          <input id="scrub" type="range" min="0" max="100" value="0" />
+          <span class="speed-note" id="speed-note">4× real time</span>
+        </div>
+      </div>
+      <aside>
+        <div class="card">
+          <h3>Control method</h3>
+          <button class="method-btn" data-method="fixed-time">Fixed-time program <small>baseline</small></button>
+          <button class="method-btn" data-method="q-learning">Q-learning <small>tabular</small></button>
+          <button class="method-btn" data-method="ppo">PPO <small>shared policy</small></button>
+          <p class="note" id="replay-note" style="margin-top:12px"></p>
+          <p class="note" style="margin-top:8px">Replays are recorded for three controllers: fixed-time, Q-learning and PPO.
+          The cyclic plans are in the <b>Results</b> tab, where all four methods are compared.</p>
+        </div>
+        <div class="card">
+          <h3>Replay metrics</h3>
+          <div class="live">
+            <div><span>waiting / veh</span><strong id="hud-waiting-2">–</strong></div>
+            <div><span>stopped</span><strong id="hud-queue-2">–</strong></div>
+          </div>
+          <canvas id="spark" width="560" height="120"></canvas>
+          <p class="note">Waiting time over the episode, sampled from the same run. Values are read from the recorded frame on screen, not computed live.</p>
+        </div>
+      </aside>
+    </div>
+    <p class="note" style="margin-top:12px">
+      What you see is a recording of a real SUMO episode: every two simulated seconds the recorder stores each
+      vehicle's position, heading and speed and each junction's phase, so the anchors are recorded values, not
+      hand-drawn animation. Between two recordings the viewer follows each car by its id along an arc that leaves
+      the first recorded position along the first recorded heading and arrives at the next one along its heading,
+      so motion is continuous and no car is given a route the simulator did not drive. Each approach has its own
+      lamp at the stop line: green means that approach has right of way, red means it does not. The speed buttons change how
+      fast the recording plays, not the simulation.
+    </p>
+  </section>
+
+  <!-- ----------------------------------------------------------- RESULTS -->
+  <section id="results" class="tab">
+    <div class="results-grid">
+      <div class="card">
+        <h3>Measured comparison</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Method</th><th>Waiting (s)</th><th>Stopped veh</th><th>Speed (m/s)</th><th>Throughput</th></tr>
+            </thead>
+            <tbody id="result-rows"></tbody>
+          </table>
+        </div>
+        <p class="note" id="results-meta" style="margin-top:12px"></p>
+      </div>
+      <div class="card">
+        <h3>By metric</h3>
+        <div class="metric-tabs">
+          <button data-metric="mean_waiting" class="active">Waiting</button>
+          <button data-metric="mean_queue">Queue</button>
+          <button data-metric="mean_speed">Speed</button>
+          <button data-metric="mean_throughput">Throughput</button>
+        </div>
+        <div id="bars"></div>
+        <ul id="metric-defs"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------- HOW IT WORKS -->
+  <section id="how" class="tab">
+    <div class="how">
+      <div class="card">
+        <h2>The problem</h2>
+        <p>Fixed-time signals repeat the same plan whatever the traffic is doing. When one approach is empty and
+        another is full, the empty one still gets its green. Reinforcement learning lets each junction decide
+        from the traffic it sees right now.</p>
+        <h2 style="margin-top:18px">Environment</h2>
+        <div class="kv">
+          <span>Network</span><span>SUMO <code>4x4-Lucas</code>, 16 signalised junctions, 2 lanes per road</span>
+          <span>Episode</span><span>3600 simulated seconds, decision every 5 s, minimum green 5 s</span>
+          <span>Demand</span><span><code>4x4c1c2c1c2.rou.xml</code> for training and for the main comparison</span>
+          <span>Library</span><span><code>sumo-rl</code> environment, libsumo backend</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Learning setup</h2>
+        <ul>
+          <li><b>Agents:</b> one per junction, 16 in total.</li>
+          <li><b>State (11 values):</b> current green phase, minimum-green flag, density and queue of the four incoming lanes.</li>
+          <li><b>Action (2):</b> which green phase to serve next.</li>
+          <li><b>Reward:</b> change in accumulated waiting time (sumo-rl default).</li>
+          <li><b>Q-learning:</b> one table per junction, epsilon-greedy, α = 0.1, γ = 0.95.</li>
+          <li><b>PPO:</b> one shared policy for all 16 junctions (stable-baselines3 + SuperSuit).</li>
+        </ul>
+        <h2 style="margin-top:18px">Baselines</h2>
+        <p>SUMO's own fixed-time program, plus hand-written cyclic plans (5, 10, 15 and 30 s per phase) and a
+        random controller. The cyclic 10 s plan is the strongest baseline, so it is the one that matters.</p>
+      </div>
+      <div class="card">
+        <h2>How the numbers were produced</h2>
+        <p>One script, <code>evaluate_all.py</code>, runs every method on the same network, the same demand file,
+        the same episode length and the same seeds (100, 101, 102). The metrics are computed by the same code
+        for all methods, and the manifest records the checksum of the model and Q-table used.</p>
+        <ul>
+          <li>Waiting time is the mean over the episode of <code>system_mean_waiting_time</code>.</li>
+          <li>Queue is the mean number of stopped vehicles (<code>system_total_stopped</code>).</li>
+          <li>Throughput is the number of vehicles that finished their trip.</li>
+          <li>Training reward is not comparable across methods and is not used here.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Run it locally</h2>
+        <p>From the repository root, in the project virtual environment:</p>
+        <ul>
+          <li><code>python -m http.server 8000 --directory demo</code> then open <code>http://localhost:8000</code></li>
+          <li>or simply open <code>demo/index.html</code> in a browser (it needs no server and no internet)</li>
+          <li><code>python demo/record_replay.py --method ppo --seconds 1200</code> to record a new replay</li>
+          <li><code>python evaluate_all.py --libsumo</code> then <code>python demo/build_results.py</code> to refresh the results</li>
+        </ul>
+        <p class="note" style="margin-top:10px">The 2D scene is a flat schematic: roads, cars and signal lamps, seen
+        from above, nothing drawn in perspective. The 3D page shows the same recording as a city you can orbit.
+        Both are replays of real simulation state, not a live SUMO GUI: the SUMO GUI needs a display, a replay does not.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="err" style="padding:0 26px;color:#FF4D63;font-size:12px"></div>
+<footer>
+  Data files: <code>demo/data/network.js</code> (network geometry and signal logic),
+  <code>demo/data/replay_*.js</code> (recorded episodes), <code>demo/data/results.js</code> (measured comparison).
+</footer>
+
+<script src="data/network.js"></script>
+<script src="data/replay_fixed_time.js"></script>
+<script src="data/replay_q_learning.js"></script>
+<script src="data/replay_ppo.js"></script>
+<script src="data/results.js"></script>
+<script src="replay.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/Layout";
 import {
   Badge,
@@ -20,6 +20,24 @@ function resultTone(result: string) {
   if (result === "WARN") return "caution" as const;
   if (result === "FAIL") return "negative" as const;
   return "info" as const;
+}
+
+/** A source-file link when the checkout has a repository URL, plain text otherwise. */
+function FileLink({
+  href,
+  className,
+  children,
+}: {
+  href: string | undefined;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (!href) return <span className={className}>{children}</span>;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={className}>
+      {children}
+    </a>
+  );
 }
 
 /** Minimal renderer for the generated markdown tables: headings, tables, paragraphs. */
@@ -121,7 +139,9 @@ export default function DataPage() {
   );
 
   const repoFile = (path: string) =>
-    `${data.repo.url}/blob/main/${encodeURIComponent(path).replace(/%2F/g, "/")}`;
+    data.repo.url
+      ? `${data.repo.url}/blob/main/${encodeURIComponent(path).replace(/%2F/g, "/")}`
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -178,7 +198,7 @@ export default function DataPage() {
         <div className="p-5 sm:p-6">
           <SectionHeader
             title="Consistency checks the project runs"
-            hint="From member4/outputs/data_checks.csv. A FAIL stops verify_outputs.py; a WARN is recorded but does not."
+            hint="From comparison_analysis/outputs/data_checks.csv. A FAIL stops verify_outputs.py; a WARN is recorded but does not."
           />
         </div>
         <div className="overflow-x-auto px-5 pb-5 sm:px-6">
@@ -239,14 +259,12 @@ export default function DataPage() {
               {inventory.map((item) => (
                 <tr key={item.path} className="hover:bg-ink-800/40">
                   <Td>
-                    <a
+                    <FileLink
                       href={repoFile(item.path)}
-                      target="_blank"
-                      rel="noreferrer"
                       className="font-mono text-[11.5px] text-slate-400 hover:text-signal-400"
                     >
                       {item.path}
-                    </a>
+                    </FileLink>
                   </Td>
                   <Td align="right">{item.rows === null ? "n/a" : fmtInt(item.rows)}</Td>
                   <Td align="right">{fmtBytes(item.bytes)}</Td>
@@ -266,14 +284,12 @@ export default function DataPage() {
             title="Report tables"
             hint="Generated from the same CSVs, so the report and this dashboard cannot drift apart."
             action={
-              <a
-                href={repoFile("member4/outputs/tables.md")}
-                target="_blank"
-                rel="noreferrer"
+              <FileLink
+                href={repoFile("comparison_analysis/outputs/tables.md")}
                 className="text-[11px] uppercase tracking-wide text-slate-400 hover:text-signal-400"
               >
                 source
-              </a>
+              </FileLink>
             }
           />
           <div className="max-h-[560px] overflow-auto pr-1">
@@ -295,22 +311,20 @@ export default function DataPage() {
           />
           <ul className="space-y-2 text-[13px]">
             {[
-              { path: "member4/REPORT_member4.md", label: "Report section 4: evaluation and comparison" },
+              { path: "comparison_analysis/REPORT.md", label: "Evaluation and comparison report" },
               { path: "docs/DATA_DICTIONARY.md", label: "Data dictionary: every result file, column by column" },
-              { path: "member5/RESULTS_member5.md", label: "Member 5: SHAP findings and limits" },
-              { path: "member2/README_member2.md", label: "Member 2: Q-learning and the XAI surrogates" },
-              { path: "member3/README_member3.md", label: "Member 3: PPO training and evaluation" },
+              { path: "explainability/RESULTS.md", label: "SHAP findings and their limits" },
+              { path: "qlearning_agent/README.md", label: "Q-learning and the XAI surrogates" },
+              { path: "ppo_agent/README.md", label: "PPO training and evaluation" },
             ].map((item) => (
               <li key={item.path}>
-                <a
+                <FileLink
                   href={repoFile(item.path)}
-                  target="_blank"
-                  rel="noreferrer"
                   className="flex items-center justify-between gap-3 rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2 text-slate-300 hover:border-signal-500/40 hover:text-slate-100"
                 >
                   <span>{item.label}</span>
                   <span className="font-mono text-[11px] text-slate-500">{item.path.split("/").pop()}</span>
-                </a>
+                </FileLink>
               </li>
             ))}
           </ul>

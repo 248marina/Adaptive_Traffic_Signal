@@ -1,0 +1,5 @@
+method,n_seeds,mean_waiting,std_waiting,mean_queue,std_queue,mean_speed,mean_throughput
+fixed-time,3,6.9061,0.0144,124.5625,0.3718,6.219,9289.7
+cyclic-10s,3,0.426,0.0081,34.6977,0.592,7.6489,9334.0
+q-learning,3,0.5203,0.0169,32.7676,1.3154,8.3696,9361.7
+ppo,3,0.401,0.0075,20.8245,0.4852,9.5057,9384.3

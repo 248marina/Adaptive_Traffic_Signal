@@ -24,7 +24,9 @@ pillow==13.0.0
 gymnasium==1.4.0
 pettingzoo==1.28.0
 stable-baselines3>=2.3
-supersuit>=3.9
+# supersuit is only needed to train PPO, and it pulls in tinyscaler, a C extension that has no
+# Windows wheel for Python 3.13. It therefore lives in requirements-ppo.txt so that everything
+# else installs everywhere: pip install -r requirements-ppo.txt (Python 3.11 or 3.12 on Windows).
 
 # SHAP explanations (member 5)
 shap>=0.44
