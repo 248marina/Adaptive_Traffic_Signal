@@ -208,13 +208,11 @@ every result file column by column.
 | `slides/Adaptive_Traffic_Signal_Presentation.pptx` | the deck, 15 slides, editable |
 | `slides/Adaptive_Traffic_Signal_Presentation.pdf` | the deck as PDF |
 
-**A note on the two evaluations.** The report and the deck are the submitted documents, built on the
-three-seed evaluation (seeds 100–102). The result files in this repository are the later ten-seed final
-evaluation, which is what the tables, the significance tests and the dashboard read. The measured
-means agree to the third decimal; the one claim that moved is the waiting-time contrast against the
-10 s cycle, from p = 0.19 at three seeds to p = 0.021 at ten. Where the documents and the result files
-disagree on significance, the result files are the current ones, and
-`comparison_analysis/REPORT.md` §4.5 is the section that says so.
+The report, the deck, the tables and the dashboard are all built on the same ten-seed evaluation, so
+the numbers in the documents and the numbers in the result files are the same numbers. The waiting-time
+contrast against the 10 s cycle is p = 0.021; against the marginally lower 5 s plan it is 4.3 % at
+p = 0.051 and is not established, and the documents say so in those words.
+`comparison_analysis/REPORT.md` §4.5 is the section that carries the test table.
 
 ## How the numbers were produced
 
