@@ -69,6 +69,7 @@ The smoke run takes about twenty seconds and prints `Training time: 22.9 s`. `ev
 - Always pass `--libsumo` unless you are debugging the socket path; without it the same run takes hours.
 - `--cycles 4 --train-routes` expects three route files. A different count changes what "multi-demand" means for that run.
 - Model zips are not portable across stable-baselines3 major versions.
+- If a build step stops with a `UnicodeDecodeError` and a `charmap` codec on Windows, set `$env:PYTHONUTF8="1"` and run the pip command again.
 - Training needs SUMO and the editable install; evaluation needs those plus the model zip.
 > [!NOTE]
 > On Windows, if Application Control or a Group Policy blocks `.venv\Scripts\pip.exe` (`Program 'pip.exe' failed to run ... An Application Control policy has blocked this file`), use `python -m pip` instead: `python -m pip install -r requirements.txt`. Use `python -m pip` for every pip command, and `python -m <module>` for any other blocked console script in `.venv\Scripts`. It is a policy on the machine, not a problem in this repository.

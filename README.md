@@ -163,6 +163,11 @@ pip install -e .                     # installs the sumo_rl package in this repo
 >
 > On Windows use Python 3.11 or 3.12 for PPO training. Everything else here (the checks, `evaluate_all.py`, the comparison, SHAP, the dashboard, the demo) installs and runs without it.
 
+> [!TIP]
+> Tested on Python 3.11.18. The pins in `requirements.txt` target 3.11; on Windows use 3.11 or 3.12 for the full set, because a few optional packages have no wheels beyond 3.12. Python 3.14 is not tested here.
+>
+> If a build step stops with a `UnicodeDecodeError` and a `charmap` codec, set the interpreter to UTF-8 first: `$env:PYTHONUTF8="1"` in PowerShell, then run the pip command again. It is a locale default on the machine, not a repository problem.
+
 ```bash
 python check_obs.py                  # the simulator starts: 16 agents, 11-value state, 2 green phases
 python run_checks.py                 # every check in the repository, one PASS/FAIL table
