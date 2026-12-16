@@ -59,9 +59,9 @@ Then open <http://127.0.0.1:8000>. The backend serves the built interface from
 
 | Page | URL | What it shows |
 |---|---|---|
-| Overview | `/` | The question, the headline with its verdict, four comparison cards, the environment settings, and five limits on reading the numbers. |
+| Overview | `/` | The question, the headline with its verdict, four comparison cards, the environment settings, and four limits on reading the numbers. |
 | Comparison | `/comparison` | Every method on every demand pattern: bars with run-to-run standard deviation, the full table with change against fixed-time and against the best cycle, and every individual run. |
-| Significance | `/significance` | Paired t-tests as a forest plot with the 95% interval drawn, then every test in a table with p, Cohen's dz and the interval. Green means the interval excludes zero. |
+| Significance | `/significance` | Paired t-tests as a forest plot with the 95% interval drawn, then every test in a table with p, Cohen's dz and the interval. Green means the interval excludes zero. The demand-pattern filter starts on the training demand, and the table names the demand pattern in its own column, because the same contrast exists at x0.8, x1.2 and the other demand files. |
 | Learning and cost | `/learning` | Steps to 90% of each run's own improvement, PPO learning curves from the training logs, the Q-learning episode curve with epsilon, and the compute-cost table. |
 | Explainability | `/explainability` | SHAP importance and value spread per model and target, the share of the decision carried by density, queue and phase across all four models, the faithfulness and stability tests, and the Q-table surrogate fidelity per junction. |
 | Data and sources | `/data` | The audit trail: the project's own consistency checks, every file the dashboard reads with row counts and timestamps, and the generated report tables. |
@@ -133,7 +133,9 @@ Three rules, all in the backend:
 1. **No number is typed into the interface.** Every figure, including the ones in sentences, is
    computed from a file at request time. The headline reads the contrast and the p-value from
    `member4/outputs/significance.csv` and chooses its wording from whether p is below 0.05, so it
-   cannot claim a win the data does not support.
+   cannot claim a win the data does not support. It reads the training-demand rows only: the same
+   contrast appears again for x0.8, x1.2 and the other demand files, and those belong on the
+   Significance page, not in a card that describes the training demand.
 2. **Verdicts are derived, not written.** A row is "established" only when p < 0.05. Everything
    else is shown as "not established" with the interval, never as a small difference worth
    mentioning.
@@ -142,10 +144,10 @@ Three rules, all in the backend:
    and `build_comparison.py` was not, the Data page says the tables are behind the run data
    instead of quietly showing fewer runs.
 
-The pages carry the limits with the numbers: three evaluation seeds per contrast, waiting time
+The pages carry the limits with the numbers: ten evaluation seeds per contrast on the training demand (five at the other traffic levels), waiting time
 defined as a current stop time rather than a trip delay, the default fixed-time program as a weak
-baseline, the demand-dependent ranking on 4x4c2, the non-reproducible random baseline, and the
-missing baselines at x0.8 and x1.2.
+baseline, the demand-dependent ranking on 4x4c2, and the fact that the
+headline cards use the training demand only (other demand patterns are on the Significance page).
 
 ---
 

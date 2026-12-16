@@ -120,6 +120,12 @@ for path in glob.glob(os.path.join(M3, "eval_ppo_4x4_*.csv")):
         continue
     model = d["model"].iloc[0].replace(".zip", "").replace("ppo_4x4_", "")
     eval_time[model] = float(d["eval_time_s"].mean())
+# The first full run (model ppo_4x4_300000, training seed 42) was evaluated into
+# eval_summary_ppo.csv, which has no model column, so the glob above never sees it.
+# Its evaluation wall time is recorded there and belongs in the table like the others.
+summary = os.path.join(M3, "eval_summary_ppo.csv")
+if os.path.exists(summary) and "300000" not in eval_time:
+    eval_time["300000"] = float(pd.read_csv(summary)["eval_time_s"].mean())
 cost.append({"technique": "Q-learning", "model": "q_tables.pkl", "training_agent_steps": 40 * AGENT_STEPS_PER_EPISODE,
              "training_time_s": "not recorded", "eval_time_per_episode_s": "not recorded"})
 for tag, (steps, secs) in sorted(train_time.items()):

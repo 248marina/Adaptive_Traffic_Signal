@@ -85,7 +85,10 @@ def _card(
 def overview() -> dict[str, Any]:
     methods = _train_methods()
     sig = significance()["rows"]
-    index = {(r["contrast"], r["metric"]): r for r in sig}
+    # The cards and the headline describe the training demand. significance.csv holds the same
+    # contrasts again for x0.8, x1.2 and the other demand files, so the index must be restricted
+    # to one scenario; keyed on (contrast, metric) alone, later scenarios overwrote earlier ones.
+    index = {(r["contrast"], r["metric"]): r for r in sig if r.get("scenario") == "train_demand"}
 
     ppo_methods = [m for m in methods if m.startswith("ppo")]
     best_ppo = None
@@ -213,8 +216,9 @@ def overview() -> dict[str, Any]:
                 }
             )
 
-    n_pairs = max((r["n_pairs"] for r in sig), default=0)
-    seeds = sorted({int(s) for r in sig for s in re.findall(r"\d+", r["seeds"] or "")})
+    train_sig = [r for r in sig if r.get("scenario") == "train_demand"]
+    n_pairs = max((r["n_pairs"] for r in train_sig), default=0)
+    seeds = sorted({int(s) for r in train_sig for s in re.findall(r"\d+", r["seeds"] or "")})
     total_models = sum(row["n_models"] for row in methods.values())
     total_runs = sum(row["n_runs"] for row in methods.values())
 
@@ -258,14 +262,6 @@ def overview() -> dict[str, Any]:
             "body": (
                 "On 4x4c2 the short-cycle and Q-learning policies post low waiting times while leaving "
                 "thousands of vehicles outside the network. Waiting time alone would rank them well."
-            ),
-        },
-        {
-            "id": "random",
-            "title": "The random baseline does not reproduce",
-            "body": (
-                "Its actions come from an action-space sampler that the evaluation seed does not seed, "
-                "so a rerun lands on a different number. No conclusion depends on it."
             ),
         },
     ]

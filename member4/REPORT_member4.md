@@ -68,8 +68,9 @@ in full, and `build_comparison.py` fails if one of them fails.
 | `decision_log.csv` holds every per-agent decision of the Q-learning runs | 115,200 rows = 720 steps x 16 signals x 10 seeds |
 | `training_log.csv` holds the 40 training episodes behind the Q-table | epsilon 0.899 -> 0.014, mean waiting 2.58 -> 0.50 s |
 | The Q-table covers the states it was evaluated on | 1.1% of the 115,200 decisions fell back to the round-robin rule, so the evaluated policy is the learned one |
-| `member3` eval files: seeds and wall time | 27 files, each with a contiguous seed list from 100 and a positive evaluation wall time |
+| `member3` eval files: seeds and wall time | 35 files, each with a contiguous seed list from 100 and a positive evaluation wall time |
 | Every evaluated PPO model exists in `member3/models/` | 7 models, none missing |
+| `member3` training curves | 6 `progress_*.csv` for 7 models: the first full run (`ppo_4x4_300000`, training seed 42) has its training time in `training_time.txt` but was trained before the progress logs were written, so it has no learning curve |
 
 A hand-written summary cannot reproduce a 720-step time series to 4e-16, so member 2's
 evaluation tables are the output of real episodes. Member 3's files record the evaluation wall
@@ -340,7 +341,7 @@ under saturation.
 | technique | model | training agent-steps | training time (s) | evaluation time per episode (s) |
 |---|---|---|---|---|
 | Q-learning | `q_tables.pkl` | 460,800 | not recorded | not recorded |
-| PPO | `ppo_4x4_300000` | 300,000 | 543 | 2.9 |
+| PPO | `ppo_4x4_300000` | 300,000 | 543 | 3.0 |
 | PPO | `ppo_4x4_300000_s1` | 300,000 | 497 | 3.0 |
 | PPO | `ppo_4x4_300000_s2` | 300,000 | 564 | 3.0 |
 | PPO | `ppo_4x4_600000_s1` | 600,064 | 872 | 2.9 |

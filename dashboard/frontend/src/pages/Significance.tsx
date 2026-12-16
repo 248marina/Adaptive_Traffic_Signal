@@ -18,9 +18,19 @@ import { api } from "../lib/api";
 import { fmt, fmtP, fmtPct } from "../lib/format";
 import { useApi } from "../lib/useApi";
 
+const SCENARIO_LABEL: Record<string, string> = {
+  train_demand: "Training demand",
+  c1: "4x4c1",
+  c2: "4x4c2",
+  "train_x0.8": "x0.8 traffic",
+  "train_x1.2": "x1.2 traffic",
+};
+const scenarioName = (key: string) => SCENARIO_LABEL[key] ?? key;
+
 export default function Significance() {
   const { data, error, loading } = useApi(() => api.significance(), "significance");
   const [metric, setMetric] = useState("mean_waiting");
+  const [scenario, setScenario] = useState("train_demand");
 
   const rows = data?.rows ?? [];
   const metrics = useMemo(() => {
@@ -29,26 +39,34 @@ export default function Significance() {
     return Array.from(seen.entries()).map(([key, label]) => ({ key, label }));
   }, [rows]);
 
+  const scenarios = useMemo(() => {
+    const seen: string[] = [];
+    for (const row of rows) if (!seen.includes(row.scenario)) seen.push(row.scenario);
+    return seen;
+  }, [rows]);
+
   const filtered = useMemo(() => {
-    if (metric === "all") return rows;
-    return rows.filter((row) => row.metric === metric);
-  }, [rows, metric]);
+    return rows.filter(
+      (row) => (scenario === "all" || row.scenario === scenario) && (metric === "all" || row.metric === metric),
+    );
+  }, [rows, metric, scenario]);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox message={error} />;
   if (!data) return null;
 
-  const established = rows.filter((row) => row.established).length;
-  const notEstablished = rows.length - established;
+  // The counters describe what the page is showing, so they follow the demand and metric filters.
+  const established = filtered.filter((row) => row.established).length;
+  const notEstablished = filtered.length - established;
 
   const forestRows = filtered
     .filter((row) => row.pct_change !== null && row.ci95_low !== null && row.ci95_high !== null)
     .map((row) => {
       const scale = Math.abs(row.mean_b ?? 1) || 1;
       return {
-        key: `${row.contrast}-${row.metric}`,
+        key: `${row.scenario}-${row.contrast}-${row.metric}`,
         label: `${row.a_label} vs ${row.b_label}`,
-        sublabel: metric === "all" ? row.metric_label : undefined,
+        sublabel: [scenario === "all" ? scenarioName(row.scenario) : "", metric === "all" ? row.metric_label : ""].filter(Boolean).join(" · ") || undefined,
         center: row.pct_change ?? 0,
         low: ((row.ci95_low ?? 0) / scale) * 100,
         high: ((row.ci95_high ?? 0) / scale) * 100,
@@ -74,6 +92,19 @@ export default function Significance() {
       />
 
       <Panel>
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {["all", ...scenarios].map((sc) => (
+            <button
+              key={sc}
+              onClick={() => setScenario(sc)}
+              className={`rounded-md px-2.5 py-1 text-[11.5px] transition-colors ${
+                sc === scenario ? "bg-ink-700 text-slate-100" : "bg-ink-800/60 text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              {sc === "all" ? "All demand patterns" : scenarioName(sc)}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -143,6 +174,7 @@ export default function Significance() {
             <thead>
               <tr>
                 <Th>Contrast</Th>
+                <Th>Demand</Th>
                 <Th>Metric</Th>
                 <Th align="right">A</Th>
                 <Th align="right">B</Th>
@@ -156,12 +188,13 @@ export default function Significance() {
             </thead>
             <tbody>
               {filtered.map((row) => (
-                <tr key={`${row.contrast}-${row.metric}`} className="hover:bg-ink-800/40">
+                <tr key={`${row.scenario}-${row.contrast}-${row.metric}`} className="hover:bg-ink-800/40">
                   <Td>
                     <span className="text-slate-200">{row.a_label}</span>
                     <span className="text-slate-500"> vs </span>
                     <span className="text-slate-400">{row.b_label}</span>
                   </Td>
+                  <Td>{scenarioName(row.scenario)}</Td>
                   <Td>{row.metric_label}</Td>
                   <Td align="right">{fmt(row.mean_a, 3)}</Td>
                   <Td align="right">{fmt(row.mean_b, 3)}</Td>

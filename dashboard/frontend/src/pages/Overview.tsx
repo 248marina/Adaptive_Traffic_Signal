@@ -144,7 +144,10 @@ export default function Overview() {
         </Panel>
 
         <Panel>
-          <SectionHeader title="How to read these numbers" hint="Five limits that shape every claim on this site." />
+          <SectionHeader
+            title="How to read these numbers"
+            hint={`${caveats.length} limits that shape every claim on this site.`}
+          />
           <ul className="space-y-3">
             {caveats.map((caveat) => (
               <li key={caveat.id} className="flex gap-3">

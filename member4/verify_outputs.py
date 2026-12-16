@@ -209,6 +209,18 @@ def check_convergence_and_cost():
         "result": "PASS" if not bad else "FAIL",
     })
 
+    # ---- the first model's evaluation lives in eval_summary_ppo.csv, not in an eval_ppo_* file
+    summary_path = os.path.join(M3_DIR, "eval_summary_ppo.csv")
+    base = cost.get("300000")
+    expected_base = round(mean([num(row["eval_time_s"]) for row in read(summary_path)]), 1)
+    base_ok = base is not None and abs(num(base["eval_time_per_episode_s"]) - expected_base) <= 1e-9
+    checks.append({
+        "check": "compute_cost.csv: the first model's evaluation time comes from eval_summary_ppo.csv",
+        "detail": "ppo_4x4_300000: expected %s, compute_cost.csv says %s"
+                  % (expected_base, base["eval_time_per_episode_s"] if base else "missing"),
+        "result": "PASS" if base_ok else "FAIL",
+    })
+
     # ---- Q-learning's missing wall time is a fact about the sources, not an omission
     has_q_timing = any("q-learning" in line.lower() or "q_table" in line.lower()
                        for line in open(os.path.join(M3_DIR, "training_time.txt")).read().splitlines())

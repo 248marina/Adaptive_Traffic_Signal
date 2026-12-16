@@ -6,4 +6,4 @@ member2 Q-table covers the states it was evaluated on,1.1% of the 115200 logged 
 "member3 eval files: one row per evaluation seed, contiguous from 100",35 files; offenders: none,PASS
 member3 eval files record a positive evaluation wall time (a run really happened),35 files; offenders: none,PASS
 every evaluated PPO model exists in member3/models,missing: none,PASS
-member3 training curves exist for each trained model,"6 progress_*.csv, 7 models in models/",WARN
+member3 training curves exist for each trained model,"6 progress_*.csv, 7 models in models/; no training curve for ppo_4x4_300000.zip: it is the first full run (training seed 42), which has a training time in training_time.txt but no progress_*.csv, so nothing is missing from models/",WARN

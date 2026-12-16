@@ -351,11 +351,22 @@ def check_member3_real_runs():
     })
 
     progress = sorted(glob.glob(os.path.join(M3_DIR, "progress_*.csv")))
+    model_files = sorted(glob.glob(os.path.join(models_dir, "*.zip")))
+    logged = {re.sub(r"^progress_|\.csv$", "", os.path.basename(path)) for path in progress}
+    unlogged = [os.path.basename(path) for path in model_files
+                if re.sub(r"^ppo_4x4_|\.zip$", "", os.path.basename(path)) not in logged]
+    detail = "%d progress_*.csv, %d models in models/" % (len(progress), len(model_files))
+    if unlogged:
+        # Not a lost file: the first full run (training seed 42) predates the progress logging and
+        # only has its wall time in training_time.txt. Name it, so the row reads as a fact about
+        # the sources rather than as an error.
+        detail += ("; no training curve for %s: it is the first full run (training seed 42), which "
+                   "has a training time in training_time.txt but no progress_*.csv, so nothing is "
+                   "missing from models/" % ", ".join(unlogged))
     checks.append({
         "check": "member3 training curves exist for each trained model",
-        "detail": "%d progress_*.csv, %d models in models/"
-                  % (len(progress), len(glob.glob(os.path.join(models_dir, "*.zip")))),
-        "result": "PASS" if len(progress) == len(glob.glob(os.path.join(models_dir, "*.zip"))) else "WARN",
+        "detail": detail,
+        "result": "PASS" if not unlogged else "WARN",
     })
     return checks
 
