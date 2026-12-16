@@ -81,7 +81,9 @@ def source_rows():
     for row in read(os.path.join(M2_DIR, "eval_summary.csv")):
         rows[("member2/outputs/eval_summary.csv", "train_demand", row["method"], int(row["seed"]))] = row
     for row in read(os.path.join(M2_DIR, "generalization_summary.csv")):
-        scenario = SCENARIO_OF_ROUTE[(row["route"], 1.0)]
+        # evaluate.py writes both the other demand patterns and the other traffic levels here,
+        # so the key is (route, scale), exactly like member 3's files.
+        scenario = SCENARIO_OF_ROUTE[(row["route"], float(row.get("scale") or 1.0))]
         rows[("member2/outputs/generalization_summary.csv", scenario, row["method"], int(row["seed"]))] = row
     paths = sorted(glob.glob(os.path.join(M3_DIR, "eval_ppo*.csv")))
     summary_path = os.path.join(M3_DIR, "eval_summary_ppo.csv")

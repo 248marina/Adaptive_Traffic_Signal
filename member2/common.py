@@ -35,11 +35,14 @@ import traffic_env
 from sumo_rl import SumoEnvironment
 
 
-def make_env(fixed_ts=False, seed=42, num_seconds=3600, system_info=True, route_file=None):
+def make_env(fixed_ts=False, seed=42, num_seconds=3600, system_info=True, route_file=None, scale=1.0):
     # Same network and timing for every method, so the comparison is fair.
     # add_per_agent_info=False removes a big per-step cost that nobody uses.
     # system_info=False is used in training (metrics are sampled by hand instead).
     # route_file=None means the main demand file.
+    # scale != 1.0 asks SUMO for a different traffic level (--scale 0.8 / 1.2), the same way
+    # member3/eval_ppo.py does it, so both techniques are measured at the same levels.
+    extra = "--no-step-log true" if scale == 1.0 else "--no-step-log true --scale %s" % scale
     return SumoEnvironment(
         net_file=traffic_env.NET_FILE,
         route_file=route_file or traffic_env.ROUTE_FILE,
@@ -52,7 +55,7 @@ def make_env(fixed_ts=False, seed=42, num_seconds=3600, system_info=True, route_
         add_system_info=system_info,
         add_per_agent_info=False,
         sumo_warnings=False,
-        additional_sumo_cmd="--no-step-log true",
+        additional_sumo_cmd=extra,
     )
 
 

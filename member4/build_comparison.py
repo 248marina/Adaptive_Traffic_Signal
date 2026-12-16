@@ -176,9 +176,12 @@ def load_member2():
     if os.path.exists(path):
         for row in read_csv(path):
             route = row["route"]
-            scenario = SCENARIO_OF.get((route, 1.0))
+            # evaluate.py writes the other demand patterns AND the other traffic levels here:
+            # the route column says which demand, the scale column which level.
+            scale = float(row.get("scale") or 1.0)
+            scenario = SCENARIO_OF.get((route, scale))
             if scenario is None:
-                raise SystemExit("unmapped member2 generalization route: %s" % route)
+                raise SystemExit("unmapped member2 scenario: route=%s scale=%s" % (route, scale))
             method = row["method"]
             runs.append(make_run(scenario, method, method, "", row["seed"], row,
                                  "member2/outputs/generalization_summary.csv"))
@@ -320,7 +323,10 @@ def check_member3_real_runs():
         name = os.path.basename(path)
         rows = read_csv(path)
         seeds = sorted(int(r["seed"]) for r in rows)
-        if seeds != [100, 101, 102]:
+        # Every file must use a contiguous run of evaluation seeds starting at 100, and at least
+        # three of them. The training demand has 10, the other traffic levels 5, the other demand
+        # files 3, so the length is not fixed but the starting point and the contiguity are.
+        if len(seeds) < 3 or seeds != list(range(100, 100 + len(seeds))):
             bad_seeds.append("%s:%s" % (name, seeds))
         for row in rows:
             if as_float(row["eval_time_s"]) <= 0:
@@ -329,7 +335,7 @@ def check_member3_real_runs():
             if not os.path.exists(os.path.join(models_dir, model)):
                 missing_models.append(model)
     checks.append({
-        "check": "member3 eval files: one row per evaluation seed 100/101/102",
+        "check": "member3 eval files: one row per evaluation seed, contiguous from 100",
         "detail": "%d files; offenders: %s" % (len(files), bad_seeds or "none"),
         "result": "PASS" if not bad_seeds else "FAIL",
     })
@@ -483,12 +489,12 @@ def build_significance(runs):
     rows = []
     cache = {}
     for a_method, b_method in CONTRASTS:
-        for scenario in ("train_demand",):
-            if a_method not in cache:
-                cache[a_method] = paired_values(runs, scenario, a_method)
-            if b_method not in cache:
-                cache[b_method] = paired_values(runs, scenario, b_method)
-            a, b = cache[a_method], cache[b_method]
+        for scenario in ("train_demand", "train_x0.8", "train_x1.2"):
+            if (scenario, a_method) not in cache:
+                cache[(scenario, a_method)] = paired_values(runs, scenario, a_method)
+            if (scenario, b_method) not in cache:
+                cache[(scenario, b_method)] = paired_values(runs, scenario, b_method)
+            a, b = cache[(scenario, a_method)], cache[(scenario, b_method)]
             if not a or not b:
                 rows.append({"scenario": scenario, "contrast": "%s vs %s" % (a_method, b_method),
                              "metric": "all", "note": "no paired seeds available"})
@@ -520,7 +526,10 @@ def md_table(headers, rows):
 def write_tables(by_method, improvement, significance, by_variant):
     parts = []
 
-    parts.append("### Table 1. Training demand (4x4c1c2c1c2, x1.0), seeds 100-102\n")
+    train_rows = [r for r in by_method if r["scenario"] == "train_demand"]
+    seed_text = train_rows[0]["eval_seeds"].split(";") if train_rows else []
+    parts.append("### Table 1. Training demand (4x4c1c2c1c2, x1.0), seeds %s-%s\n"
+                 % (seed_text[0], seed_text[-1]))
     rows = []
     for r in by_method:
         if r["scenario"] != "train_demand":
@@ -598,8 +607,8 @@ def write_tables(by_method, improvement, significance, by_variant):
     parts.append(md_table(
         ["model", "method", "runs", "avg waiting (s)", "avg halting", "avg speed (m/s)", "throughput"], rows))
 
-    parts.append("\nQ-learning is a single Q-table: its three rows in Table 1 are the three evaluation seeds, "
-                 "not three training runs.\n")
+    parts.append("\nQ-learning is a single Q-table: its rows in Table 1 are the evaluation seeds, "
+                 "not training runs.\n")
 
     return "\n".join(parts) + "\n"
 

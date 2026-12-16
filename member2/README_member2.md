@@ -27,26 +27,26 @@ Files:
 
 The files in `outputs/` are real SUMO episodes, not placeholders:
 
-- `eval_summary.csv` recomputes from `eval_timeseries.csv` (720 steps per run, 21 runs) to 1e-14 s
+- `eval_summary.csv` recomputes from `eval_timeseries.csv` (720 steps per run, 70 runs) to 1e-15 s
   on waiting time and 0 on queue length.
-- `decision_log.csv` holds all 34,560 per-agent decisions of the three evaluation seeds
-  (720 steps x 16 signals x 3 seeds).
+- `decision_log.csv` holds all 115,200 per-agent decisions of the ten evaluation seeds
+  (720 steps x 16 signals x 10 seeds).
 - `training_log.csv` holds the 40 training episodes behind `q_tables.pkl`, with epsilon falling
   from 0.899 to 0.014.
-- 1.2% of the evaluated decisions fell back to the round-robin rule, so the policy that was
+- 1.1% of the evaluated decisions fell back to the round-robin rule, so the policy that was
   measured is the learned one.
 
-One row does not reproduce: `random` draws its actions from the gymnasium action space, which the
-evaluation seed does not seed, so a rerun draws different actions and lands on a different waiting
-time. Every other row of `eval_summary.csv` (fixed-time, the four cyclic plans, Q-learning)
-reproduces exactly: we re-ran all 21 runs on a Linux machine with libsumo 1.29 and got the same
-numbers to the last digit, the random rows being the only exceptions. To make `random`
-reproducible too, seed the action space in `evaluate.py` (`env.action_spaces(ts).seed(seed)`).
+Every row of `eval_summary.csv` reproduces, including `random`: `evaluate.py` now seeds the
+gymnasium action spaces from the evaluation seed (`env.action_spaces(ts).seed(seed * 100 + i)`),
+because `reset(seed=...)` seeds the environment and not the action-space samplers. Before that
+change the `random` rows were the only ones that drifted on a rerun. We re-ran the whole table on
+a Linux machine with libsumo 1.29 and got the same numbers to the last digit.
 
 `member4/build_comparison.py` re-runs those checks and `member4/REPORT_member4.md` section 4.2
-records what they do and do not prove. Headline numbers on the training demand (evaluation seeds
-100-102): Q-learning 0.52 s mean waiting and 32.8 halting vehicles, against 6.91 s and 124.6 for
-the network's default fixed-time program and 0.43 s / 34.7 for a hand-written 10 s cyclic plan.
+records what they do and do not prove. Headline numbers on the training demand (ten evaluation
+seeds, 100-109): Q-learning 0.518 s mean waiting and 32.6 halting vehicles, against 6.895 s and
+124.3 for the network's default fixed-time program and 0.429 s / 34.9 for a hand-written 5 s
+cyclic plan.
 Q-learning does not beat that cyclic plan on waiting time; section 4.5 of the report has the paired
 tests.
 

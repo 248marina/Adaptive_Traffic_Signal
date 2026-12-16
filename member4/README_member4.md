@@ -85,8 +85,9 @@ error rather than being silently dropped, so a new run cannot disappear from the
   `cyclic-30s`, `random`, `q-learning`, `ppo300k-single`, `ppo600k-single`, `ppo600k-multi`.
 - `std` is the sample standard deviation (`ddof=1`) over evaluation seeds; a single run has
   no standard deviation and is marked `n/a`.
-- Significance uses a **paired** t-test on evaluation seeds 100/101/102. The evaluation seed
-  is the same demand realisation for every method, which is what makes pairing valid.
+- Significance uses a **paired** t-test on the evaluation seeds: ten (100-109) on the training
+  demand, five (100-104) at the other traffic levels. The evaluation seed is the same demand
+  realisation for every method, which is what makes pairing valid.
 
 ## What is tracked in git and why
 
@@ -103,12 +104,13 @@ separate cleanup that touches every member's folders.
 
 ## Notes and limits
 
-- The `random` baseline is the one row that does not reproduce: `member2/evaluate.py` samples its
-  actions from the gymnasium action space, which the evaluation seed does not seed, so a rerun
-  draws different actions (we saw 2.45-2.65 s on the three seeds where the committed file has
-  2.64-3.10 s). It changes no conclusion: `random` is worse than every cyclic plan and every
-  learned controller on this demand. The other 18 runs of the training demand reproduce exactly on
-  another machine.
+- Every row reproduces, `random` included: `member2/evaluate.py` seeds the action-space samplers
+  from the evaluation seed. Before that fix the `random` rows were the only ones that drifted on a
+  rerun; the whole table was re-run on another machine and matches to the last digit.
+- The seed counts differ by scenario on purpose: ten seeds where the headline comparison is
+  tested, five at the other traffic levels, three on the other demand files. The report says so
+  wherever it quotes them, and `build_comparison.py` accepts any contiguous run of seeds starting
+  at 100, so adding seeds is a config change in `member2/config.py` plus more `eval_ppo.py` runs.
 - `4x4c1c2.rou.xml` and `4x4c1c2c1c2.rou.xml` release the same 9600 vehicles inside a 3600 s
   episode (`check_route_files.py`), so a run on either is counted as the training demand.
 - `4x4c1.rou.xml` uses `probability="0.35"` flows, so its demand is stochastic. Two

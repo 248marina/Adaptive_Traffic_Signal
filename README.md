@@ -63,11 +63,15 @@ with `sumo-rl`.
 the figures in `member4/outputs/`, and the honest reading of them, including where the methods do
 not differ and where the data is too thin to say.
 
-Short version on the training demand (evaluation seeds 100-102): the default fixed-time program
-averages 6.91 s of waiting per vehicle and 124.6 halting vehicles; a hand-written 10 s cyclic plan
-reaches 0.43 s and 34.7; Q-learning 0.52 s and 32.8; PPO 0.40 s and 20.9. Against the best cyclic
-plan PPO's queue-length and throughput advantages are statistically established, its waiting-time
-advantage is not, and Q-learning is significantly worse on waiting time.
+Short version on the training demand (ten evaluation seeds, 100-109): the default fixed-time
+program averages 6.90 s of waiting per vehicle and 124.3 halting vehicles; a hand-written 5 s
+cyclic plan reaches 0.43 s and 34.9; Q-learning 0.52 s and 32.6; PPO 0.41 s and 21.4. Against the
+best cyclic plan PPO's advantages are established on all three metrics (waiting -5.0%, p = 0.021;
+queue -39%; throughput +0.56%), and Q-learning is significantly worse on waiting time (+19.8%).
+The ranking depends on the traffic level: at x0.8 the 10 s cycle has the lowest waiting time, and
+at x1.2 the short cycles and Q-learning post low waiting times only because they leave 1,200-1,340
+of ~12,000 vehicles outside the network, where PPO 600k single-demand keeps throughput and a third
+of the queue. Section 4.7 of the report has the numbers.
 
 Explainability, from `member5/RESULTS_member5.md`: on the PPO models, density features carry
 70-84% of the total |SHAP| for the probability of picking phase 1, and the policy agrees with the

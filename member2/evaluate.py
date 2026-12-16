@@ -15,11 +15,20 @@ def hold_steps_for(method, delta_time):
     return max(1, seconds // delta_time)
 
 
-def run_episode(method, seed, q_tables=None, route=None):
-    # route=None means the main demand file. Return signature is unchanged (test_checks uses it).
+def run_episode(method, seed, q_tables=None, route=None, scale=1.0):
+    # route=None means the main demand file, scale=1.0 the normal traffic level.
+    # Return signature is unchanged (test_checks uses it).
     env = make_env(fixed_ts=(method == "fixed-time"), seed=seed,
-                   num_seconds=config.EPISODE_SECONDS, system_info=True, route_file=route)
+                   num_seconds=config.EPISODE_SECONDS, system_info=True, route_file=route,
+                   scale=scale)
     obs = env.reset(seed=seed)
+    if method == "random":
+        # The evaluation seed must also drive the random controller, otherwise a rerun draws
+        # different actions and the row cannot be reproduced. reset(seed=...) seeds the
+        # environment, not the action-space samplers, so they are seeded here, one stream per
+        # junction so the 16 lights do not all draw the same sequence.
+        for index, ts in enumerate(env.ts_ids):
+            env.action_spaces(ts).seed(seed * 100 + index)
     timeseries = []
     decisions = []
     fallback_count = 0
@@ -95,9 +104,9 @@ def run_episode(method, seed, q_tables=None, route=None):
 
 
 def run_job(job):
-    # One (method, seed, route) run. Top-level function so worker processes can call it.
-    method, seed, q_tables, route = job
-    return (method, seed, route) + run_episode(method, seed, q_tables, route)
+    # One (method, seed, route, scale) run. Top-level function so worker processes can call it.
+    method, seed, q_tables, route, scale = job
+    return (method, seed, route, scale) + run_episode(method, seed, q_tables, route, scale)
 
 
 def route_name(route):
@@ -119,15 +128,25 @@ def main():
     with open(q_path, "rb") as handle:
         q_tables = pickle.load(handle)
 
+    def tables_for(method):
+        return q_tables if method == "q-learning" else None
+
     jobs = []
-    # Main demand pattern: every method, every evaluation seed.
+    # 1) Training demand, every method, every evaluation seed.
     for method in config.MAIN_METHODS:
         for seed in config.EVAL_SEEDS:
-            jobs.append((method, seed, q_tables if method == "q-learning" else None, None))
-    # Generalization: other demand patterns the agent did not train on (one seed is enough, demand is fixed).
+            jobs.append((method, seed, tables_for(method), None, 1.0))
+    # 2) Other traffic levels on the same demand, so the baselines exist at the levels the
+    #    PPO models were evaluated on (x0.8 = 20% fewer cars, x1.2 = 20% more).
+    for scale in config.SCALES:
+        for method in config.MAIN_METHODS:
+            for seed in config.SCALE_SEEDS:
+                jobs.append((method, seed, tables_for(method), config.MAIN_ROUTE, scale))
+    # 3) Other demand patterns, which the agent never trained on.
     for route in config.GEN_ROUTES:
         for method in config.GEN_METHODS:
-            jobs.append((method, config.GEN_SEED, q_tables if method == "q-learning" else None, route))
+            for seed in config.GEN_SEEDS:
+                jobs.append((method, seed, tables_for(method), route, 1.0))
 
     # Runs are independent, so they can use several CPU cores at once.
     if config.WORKERS > 1:
@@ -136,35 +155,38 @@ def main():
     else:
         results = [run_job(job) for job in jobs]
 
-    summary_rows, timeseries_rows, all_decisions, gen_rows = [], [], [], []
+    summary_rows, timeseries_rows, all_decisions, scenario_rows = [], [], [], []
     fallback_count = 0
     decision_count = 0
-    for method, seed, route, summary, series, decisions, fallbacks, count in results:
-        if route is not None:
-            gen_rows.append({"route": route_name(route), "method": method, "seed": seed, **summary})
-            continue
-        fallback_count += fallbacks
-        decision_count += count
-        all_decisions.extend(decisions)
-        summary_rows.append({"method": method, "seed": seed, **summary})
-        for row in series:
-            timeseries_rows.append({
-                "method": method, "seed": seed, "sim_time": row["sim_time"],
-                "system_total_stopped": row["system_total_stopped"],
-                "system_mean_waiting_time": row["system_mean_waiting_time"],
-            })
+    for method, seed, route, scale, summary, series, decisions, fallbacks, count in results:
+        if route is None and scale == 1.0:
+            fallback_count += fallbacks
+            decision_count += count
+            all_decisions.extend(decisions)
+            summary_rows.append({"method": method, "seed": seed, **summary})
+            for row in series:
+                timeseries_rows.append({
+                    "method": method, "seed": seed, "sim_time": row["sim_time"],
+                    "system_total_stopped": row["system_total_stopped"],
+                    "system_mean_waiting_time": row["system_mean_waiting_time"],
+                })
+        else:
+            # Other demand patterns and other traffic levels go in one file: the route column
+            # says which demand, the scale column which traffic level.
+            scenario_rows.append({"route": route_name(route or config.MAIN_ROUTE), "method": method,
+                                  "scale": scale, "seed": seed, **summary})
 
     metrics = ["mean_waiting", "mean_queue", "mean_total_waiting", "mean_speed", "throughput", "final_backlogged"]
     write_csv("eval_summary.csv", ["method", "seed"] + metrics, summary_rows)
     write_csv("eval_timeseries.csv", ["method", "seed", "sim_time", "system_total_stopped",
                                       "system_mean_waiting_time"], timeseries_rows)
-    write_csv("generalization_summary.csv", ["route", "method", "seed"] + metrics, gen_rows)
+    write_csv("generalization_summary.csv", ["route", "method", "scale", "seed"] + metrics, scenario_rows)
     if all_decisions:
         write_csv("decision_log.csv", list(all_decisions[0].keys()), all_decisions)
 
     import pandas as pd
     frame = pd.DataFrame(summary_rows)
-    print("MAIN ROUTE (mean/std over eval seeds)")
+    print("MAIN ROUTE (mean/std over %d eval seeds)" % len(config.EVAL_SEEDS))
     print(frame.groupby("method")[["mean_waiting", "mean_queue", "mean_total_waiting", "throughput", "final_backlogged"]]
       .agg(["mean", "std"]).to_string())
     learned = frame[frame.method == "q-learning"]
@@ -177,12 +199,12 @@ def main():
     share = fallback_count / decision_count if decision_count else 0.0
     print("share of decisions that used the unknown-state fallback:", round(share, 4))
 
-    if gen_rows:
-        gen = pd.DataFrame(gen_rows)
+    if scenario_rows:
+        other = pd.DataFrame(scenario_rows)
         print()
-        print("GENERALIZATION (other demand patterns)")
-        print(gen.pivot_table(index=["route", "method"],
-                      values=["mean_waiting", "mean_queue", "mean_total_waiting", "throughput", "final_backlogged"]).to_string())
+        print("OTHER DEMAND PATTERNS AND TRAFFIC LEVELS")
+        print(other.pivot_table(index=["route", "scale", "method"],
+                      values=["mean_waiting", "mean_queue", "throughput", "final_backlogged"]).to_string())
 
 
 if __name__ == "__main__":

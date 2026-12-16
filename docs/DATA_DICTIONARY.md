@@ -19,7 +19,8 @@ Metric definitions, in one place (from `sumo_rl/environment/env.py`, identical f
 vehicles from entering can look good on it. That is why every table carries throughput and
 `final_backlogged` next to it.
 
-Seeds: evaluation seeds 100, 101, 102 fix the demand realisation, so the same seed means the same
+Seeds: evaluation seeds 100-109 on the training demand (100-104 at the other traffic levels,
+100-102 on the other demand files) fix the demand realisation, so the same seed means the same
 traffic for every controller and runs can be paired. Training seeds are 10-90 for Q-learning and
 1, 2 (or 42 for the first PPO run) for PPO, and never overlap with evaluation seeds.
 
@@ -29,9 +30,9 @@ traffic for every controller and runs can be paired. Training seeds are 10-90 fo
 |---|---|---|
 | `eval_summary.csv` | controller x evaluation seed, training demand | `method` (`fixed-time`, `cyclic-5s`, `cyclic-10s`, `cyclic-15s`, `cyclic-30s`, `random`, `q-learning`), `seed`, then the six metrics above |
 | `eval_timeseries.csv` | decision step of one episode | `method`, `seed`, `sim_time` (s), `system_total_stopped` (halting vehicles at that step), `system_mean_waiting_time` (s at that step). `eval_summary.csv` is the mean of this file |
-| `generalization_summary.csv` | route x controller, one seed (100) | `route` (`4x4c1`, `4x4c2`), `method`, `seed`, six metrics |
+| `generalization_summary.csv` | route x traffic level x controller | `route` (`4x4c1`, `4x4c2`, or the training demand `4x4c1c2c1c2`), `method`, `scale` (SUMO `--scale`: 0.8, 1.0 or 1.2), `seed`, six metrics |
 | `training_log.csv` | training episode (40 of them) | `episode`, `seed` (training seed used that episode), `total_reward` (sum of the 16 agents' rewards), `mean_waiting_time`, `mean_total_stopped` (sampled every 6 steps during training), `final_arrived`, `epsilon`, `average_qtable_size` (mean number of states in the 16 tables) |
-| `decision_log.csv` | agent x decision, Q-learning evaluation (34,560 rows) | `agent` (junction id), `seed`, `sim_time`, `current_phase`, `action` (phase requested next), `requested_change` (1 if `action` != `current_phase`), `state_seen` (1 if the table had a learned value for this state, 0 if the round-robin fallback was used), `state_0` ... `state_9` (the table key: phase index, min-green flag, 8 density/queue bins on a 0-9 scale), `q_0`, `q_1` (the Q-values read from the table) |
+| `decision_log.csv` | agent x decision, Q-learning evaluation (115,200 rows) | `agent` (junction id), `seed`, `sim_time`, `current_phase`, `action` (phase requested next), `requested_change` (1 if `action` != `current_phase`), `state_seen` (1 if the table had a learned value for this state, 0 if the round-robin fallback was used), `state_0` ... `state_9` (the table key: phase index, min-green flag, 8 density/queue bins on a 0-9 scale), `q_0`, `q_1` (the Q-values read from the table) |
 | `xai_summary.txt` | junction | surrogate fidelity, majority baseline, depth-8 fidelity, change fidelity, top-3 features, and a `LOW-FIDELITY (do not trust)` marker where the surrogate is too weak to explain |
 | `*.png` | - | training curve, comparison bars, queue time series, generalisation, and the four XAI figures |
 
