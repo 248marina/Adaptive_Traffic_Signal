@@ -164,9 +164,9 @@ To open SUMO's own GUI, `python build_env.py` steps the network with random acti
 
 ## What is in the repository
 
-Two layers, on purpose. The work packages are named after what they contain; the per-member folders
-are the original role folders, kept as they were submitted. They hold the same work, and the result
-files are identical.
+The folders are named after what they contain, not after who wrote them. The per-role working folders
+that came before them are no longer in the tree; their content lives here, and the history keeps them
+if you need to see how the project was built.
 
 ```
 .
@@ -188,16 +188,12 @@ files are identical.
 ├── results/                    the evaluate_all.py re-evaluation and its run manifest
 ├── report/                     the report (PDF + editable DOCX) and its figures
 ├── slides/                     the presentation (PPTX + PDF)
-├── docs/                       the data dictionary and the requirements matrix
-│
-├── member2/                    Q-learning (role 2), original folder
-├── member3/                    PPO (role 3), original folder
-├── member4/                    evaluation and comparison (role 4), original folder
-└── member5/                    SHAP explainability (role 5), original folder
+└── docs/                       the data dictionary and the requirements matrix
 ```
 
 Every folder has its own README with the commands for that part. `docs/DATA_DICTIONARY.md` describes
-every result file column by column.
+every result file column by column; it is the team's original document and still names the old
+per-member folders in its paths, while the columns and the files are the same.
 
 ## The report and the deck
 
@@ -252,10 +248,10 @@ satisfies it and to the evidence it was run.
 | Role | Part | Where it lives now |
 |---|---|---|
 | 1 | Environment and multi-agent design | `traffic_env.py`, `sumo_rl/`, `check_obs.py`, `build_env.py` |
-| 2 | Q-learning and its surrogate explanations | `qlearning_agent/` (`member2/`) |
-| 3 | PPO with a shared policy | `ppo_agent/` (`member3/`) |
-| 4 | Evaluation, comparison and significance | `comparison_analysis/` (`member4/`), `dashboard/` |
-| 5 | SHAP explanations of the PPO policy | `explainability/` (`member5/`) |
+| 2 | Q-learning and its surrogate explanations | `qlearning_agent/` |
+| 3 | PPO with a shared policy | `ppo_agent/` |
+| 4 | Evaluation, comparison and significance | `comparison_analysis/`, `dashboard/` |
+| 5 | SHAP explanations of the PPO policy | `explainability/` |
 | 6 | Demo, GUI and the report | `demo/`, `report/`, `slides/` |
 
 `sumo_rl/` is the upstream `LucasAlegre/sumo-rl` package, not our code; one line in
