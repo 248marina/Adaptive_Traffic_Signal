@@ -51,7 +51,17 @@ if args.libsumo:
 
 import numpy as np  # noqa: E402
 import sumo_setup  # noqa: E402,F401  (sets SUMO_HOME for the pip-installed SUMO)
-import supersuit as ss  # noqa: E402
+try:  # noqa: E402
+    import supersuit as ss
+except ImportError:  # pragma: no cover - only reached when the optional extra is missing
+    raise SystemExit(
+        "PPO training needs supersuit, which is not in the core requirements because it pulls in\n"
+        "tinyscaler, a C extension with no Windows wheel for Python 3.13.\n\n"
+        "  python -m pip install -r requirements-ppo.txt\n\n"
+        "On Windows use Python 3.11 or 3.12 for this: tinyscaler ships wheels for 3.8 to 3.12 only.\n"
+        "Everything else in the repository (checks, evaluation, comparison, SHAP, dashboard, demo)\n"
+        "runs without it."
+    )
 import traffic_env  # noqa: E402
 from stable_baselines3 import PPO  # noqa: E402
 from stable_baselines3.common.callbacks import BaseCallback  # noqa: E402

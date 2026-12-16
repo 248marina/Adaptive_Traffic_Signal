@@ -154,6 +154,15 @@ pip install -e .                     # installs the sumo_rl package in this repo
 > [!NOTE]
 > On Windows, if Application Control or a Group Policy blocks `.venv\Scripts\pip.exe` (`Program 'pip.exe' failed to run ... An Application Control policy has blocked this file`), use `python -m pip` instead: `python -m pip install -r requirements.txt` and `python -m pip install -e .`. Use `python -m pip` for every pip command from then on. The same applies to any other console script in `.venv\Scripts` that is blocked: run it as `python -m <module>` instead. This is a policy on the machine, not a problem in this repository.
 
+> [!IMPORTANT]
+> `requirements.txt` covers everything except PPO training. Training PPO also needs `supersuit`, which pulls in `tinyscaler`, a C extension that has no Windows wheel for Python 3.13:
+>
+> ```bash
+> python -m pip install -r requirements-ppo.txt
+> ```
+>
+> On Windows use Python 3.11 or 3.12 for PPO training. Everything else here (the checks, `evaluate_all.py`, the comparison, SHAP, the dashboard, the demo) installs and runs without it.
+
 ```bash
 python check_obs.py                  # the simulator starts: 16 agents, 11-value state, 2 green phases
 python run_checks.py                 # every check in the repository, one PASS/FAIL table

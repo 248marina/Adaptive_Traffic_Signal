@@ -33,6 +33,12 @@ Trains a single PPO policy that every junction uses, so the grid is one agent wi
 
 ## Quick start
 
+Training needs one extra file, because `supersuit` is only used here:
+
+```bash
+python -m pip install -r requirements-ppo.txt
+```
+
 ```bash
 python -m ppo_agent.train_ppo --timesteps 5000 --seconds 1000 --libsumo
 python -m ppo_agent.eval_ppo --model ppo_agent/models/ppo_4x4_300000_s1.zip --libsumo
@@ -59,6 +65,7 @@ The smoke run takes about twenty seconds and prints `Training time: 22.9 s`. `ev
 
 ## Gotchas
 
+- Training needs `supersuit`, which lives in `requirements-ppo.txt`, not in `requirements.txt`. It pulls in `tinyscaler`, a C extension with Windows wheels only up to Python 3.12, so use Python 3.11 or 3.12 for training on Windows. Evaluation, the checks and everything else do not need it.
 - Always pass `--libsumo` unless you are debugging the socket path; without it the same run takes hours.
 - `--cycles 4 --train-routes` expects three route files. A different count changes what "multi-demand" means for that run.
 - Model zips are not portable across stable-baselines3 major versions.

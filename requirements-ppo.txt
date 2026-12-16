@@ -1,0 +1,9 @@
+# PPO training only. Everything else in this repository installs from requirements.txt.
+#
+#   python -m pip install -r requirements-ppo.txt
+#
+# supersuit needs tinyscaler, which is a C extension. PyPI ships tinyscaler wheels for CPython 3.8
+# to 3.12 on Windows, so on Windows use Python 3.11 or 3.12 for PPO training. On Python 3.13 pip
+# falls back to the source distribution, which needs Cython, and a machine policy that blocks
+# compiled binaries will stop it there.
+supersuit>=3.9
