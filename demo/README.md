@@ -1,99 +1,84 @@
-# Demo: local viewer for the 4×4 grid
+<p align="center"><img src="../assets/header_demo.gif" width="800"></p>
 
-A single-page web app that shows a **recorded real SUMO episode** of the 4×4-Lucas grid and the
-**measured comparison** of the control methods. It runs offline in any modern browser and needs
-no Python, no SUMO and no internet to view.
+<h1 align="center">Recorded Viewer</h1>
 
-## Open it
+<p align="center">The offline viewer: a 2D schematic of all 16 junctions, a separate 3D city view and the measured comparison, with no Python, SUMO or internet needed.</p>
+
+<p align="center">
+  <img alt="Python 3.10 / 3.11" src="https://img.shields.io/badge/python-3.10%20%7C%203.11-3776AB?logo=python&logoColor=white">
+  <img alt="SUMO 1.29" src="https://img.shields.io/badge/SUMO-1.29-0B1220">
+  <img alt="verify_outputs" src="https://img.shields.io/badge/verify__outputs-ALL%20CHECKS%20PASSED-22C55E">
+</p>
+
+<p align="center"><a href="../README.md">&larr; Back to main README</a></p>
+
+---
+
+## What this folder does
+
+Replays recorded episodes in the browser. `record_replay.py` steps SUMO once and stores every vehicle position, heading, speed and every junction phase, so the viewer plays back recorded state instead of simulating anything. Two tabs and a third page show the scene, the measured comparison and how the replay works.
+
+**What it does not do.** It does not run a live simulation and it does not train anything. If you change a controller, you have to re-record the replay files before the viewer can show the new behaviour.
+
+## Files, in run order
+
+| File | Purpose |
+|---|---|
+| `build_network.py` | reads the network XML and writes the road shapes and signal logic to `data/network.js` |
+| `record_replay.py` | records an episode for one method to `data/replay_<method>.js` |
+| `build_results.py` | turns the comparison CSV into `data/results.js` for the Results tab |
+| `index.html` | the viewer: Scene, Results and How it works tabs |
+| `app.js` | rendering, interpolation between recorded frames, camera and speed controls |
+| `replay.js` | the replay player and the metric readout |
+| `view3d.html` | the separate 3D city view, `view3d.html?method=ppo` |
+| `data/` | network, results and the three replay files |
+| `vendor/` | the only third-party JavaScript the viewer needs |
+
+## Quick start
 
 ```bash
-# option 1 - just open the file
+# option 1: just open the file
 #   Windows:  start demo\index.html
 #   macOS:    open demo/index.html
 #   Linux:    xdg-open demo/index.html
 
-# option 2 - serve it (recommended if the browser blocks local files)
+# option 2: serve it (recommended if the browser blocks local files)
 python -m http.server 8000 --directory demo
 # then open http://localhost:8000
 ```
 
-Nothing else is required. The data files are already in `demo/data/`.
-
-## What is on screen
-
-| Tab | What it shows |
-|---|---|
-| **Scene** | The 16 junctions as a flat, top-down traffic schematic: road ribbons, cars as arrow-shaped marks that point where they are going, one green or red lamp at every approach. Switch between fixed-time, Q-learning and PPO; play, pause, change speed, drag the timeline, or zoom to one junction. |
-| **Results** | The measured comparison table (mean ± standard deviation over seeds 100-102) and the same numbers as bars, with the metric definitions. |
-| **How it works** | The environment, the state/action/reward design, the two techniques, the baselines, how the numbers were produced, and the launch commands. |
-
-The **3D view** is a separate page, `demo/view3d.html`, linked from the top right of the 2D viewer.
-It draws the same recording as a small city you can orbit, with the same colours, the same car shape
-and the same signal lamps as the 2D page.
-
-| Page | What it shows |
-|---|---|
-| `index.html` (default) | the 2D schematic, all three controllers, the results table, the explanations |
-| `view3d.html?method=ppo` | the same recording in 3D; `method=fixed-time` or `method=q-learning` for the other controllers |
-
-If the browser cannot start WebGL, `view3d.html` shows a captured frame of the same scene with a note
-that it is a still image, and links back to the 2D viewer, which needs no WebGL.
-
-Cameras: **Whole grid** shows all 16 junctions, **Street** stands on the road at eye height, and
-**Close-up** looks at one junction. Drag to orbit, scroll to zoom.
-
-## Continuous motion
-
-The recorder stores one frame every **2 simulated seconds**: each car's integer id, position, heading
-and speed, and each junction's active phase. Between two recorded frames the viewer follows each car
-by its id along an arc that leaves the first recorded position along the first recorded heading and
-arrives at the next position along its heading (`demo/replay.js`). That is why cars glide instead of
-standing still and jumping: the anchors are recorded simulator state and only the in-between motion is
-geometry. No car is ever given a route the simulator did not drive.
-
-Speed: at **1×** one wall-clock second covers 4 simulated seconds, so a 1200 s episode plays in about
-five minutes; 0.5×, 2× and 4× scale that. The buttons change playback speed only, never the simulation.
-
-## Honest labelling
-
-* The scene is a **replay of a real simulation**, not a live SUMO GUI: every vehicle position and every
-  signal phase was sampled from the simulator by `record_replay.py`. The GUI itself needs a display,
-  which is why the viewer replays recorded state instead.
-* The numbers in the Results tab are the real measurements written by `evaluate_all.py`; nothing is
-  simulated or estimated in the browser.
-* The counters on the scene (waiting time per vehicle, stopped vehicles, arrived, average speed) are the
-  recorded values for the frame on screen. They come from the same run and update every 5 s, which is the
-  controller's decision interval, so they sit close to but not identical with the multi-seed table.
-* Cars, roads and buildings are drawn larger than true scale so that traffic is legible on a 750 m grid.
-  Positions, headings and signal phases are the real ones.
-
-## Re-record the data (needs SUMO)
+To re-record the replays you need SUMO and the editable install:
 
 ```bash
-python demo/build_network.py                                  # road shapes + signal logic from the .net.xml
+python demo/build_network.py
 python demo/record_replay.py --method ppo        --seconds 1200 --every 2
 python demo/record_replay.py --method q-learning --seconds 1200 --every 2
 python demo/record_replay.py --method fixed-time --seconds 1200 --every 2
-python evaluate_all.py --libsumo                              # fresh comparison CSV
-python demo/build_results.py                                  # comparison CSV -> demo/data/results.js
+python evaluate_all.py --libsumo
+python demo/build_results.py
 ```
 
-`--every` is the sampling interval in simulated seconds; 2 is the value the shipped files use. The
-recorder hooks SUMO's one-second step, so it samples true positions between the controller's decisions
-without changing them.
+`build_network.py` prints `nodes 32 edges 40 traffic lights 16`. Each recording prints its frame count and file size; `build_results.py` prints the four method names it wrote.
 
-Deep links used by the report and for screenshots:
-`demo/index.html?method=ppo&t=600&view=closeup&pause=1` and `demo/view3d.html?method=ppo&t=600&cam=grid&pause=1`.
+## Outputs
 
-## Files
+`data/network.js`, `data/replay_ppo.js`, `data/replay_q_learning.js`, `data/replay_fixed_time.js` and `data/results.js`. Each replay is a few megabytes and is committed, so the viewer works from a fresh clone.
 
-| File | Purpose |
-|---|---|
-| `index.html` | The 2D app: layout, styles, tabs. |
-| `app.js` | 2D schematic renderer (roads, junction lamps, cars), controls, results tab. |
-| `view3d.html` | The 3D page: three.js scene, orbit camera, same recording and same colours. |
-| `replay.js` | Shared replay engine: builds per-frame lookups, interpolates each car between recordings, and holds the colour language both views use. |
-| `build_network.py` | Exports road geometry and per-phase green approaches from the SUMO network. |
-| `record_replay.py` | Runs a real episode with one controller and writes `data/replay_<method>.js`. |
-| `build_results.py` | Converts `results/comparison_*.csv` into `data/results.js`. |
-| `data/` | Generated files the page loads. |
+<p align="center"><img src="assets/view3d_fallback.png" width="70%"></p>
+
+## Key findings
+
+- The recorded PPO episode keeps waiting time low through the whole replay, and the fixed-time replay shows the queues building on the loaded approaches.
+- The viewer is the fastest way to see the difference between the controllers: no install, no simulation, no network access.
+
+## Gotchas
+
+- Opening `index.html` directly works in most browsers, but some block local file reads. Use the `http.server` line if the page is blank.
+- The replay files must match the network file. Rebuild both if you change the network.
+- `record_replay.py` needs SUMO and takes about a minute per method at `--every 2`.
+- The 3D view needs WebGL. When it is unavailable the page falls back to the image above.
+- Camera presets are Whole grid, Street and Close-up; they change the view, not the recording.
+
+---
+
+**Previous in the pipeline:** [results](../results/README.md) provides the numbers the Results tab shows. Back to the [main README](../README.md).
