@@ -1,0 +1,9 @@
+model,target,share_density,share_queue,share_phase,switch_rate,rule_agreement,faith_ratio,rank_spearman_seed
+single_s1,phase1,0.84,0.061,0.1,0.949,0.988,257.399,1.0
+single_s1,switch,0.438,0.137,0.425,0.949,0.988,178.54,0.927
+single_s2,phase1,0.747,0.064,0.19,0.957,0.992,166.014,1.0
+single_s2,switch,0.416,0.159,0.425,0.957,0.992,229.422,0.982
+multi_s1,phase1,0.713,0.117,0.17,0.691,0.885,26.877,1.0
+multi_s1,switch,0.477,0.098,0.425,0.691,0.885,25.931,0.991
+multi_s2,phase1,0.698,0.161,0.14,0.878,0.957,17.023,1.0
+multi_s2,switch,0.432,0.152,0.416,0.878,0.957,18.866,0.991

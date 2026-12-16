@@ -1,6 +1,6 @@
 """Names, labels and definitions shared by every endpoint.
 
-Method keys are the ones `member4/build_comparison.py` writes. Anything not in
+Method keys are the ones `comparison_analysis/build_comparison.py` writes. Anything not in
 the label maps falls back to the raw key, so a new method family shows up
 without a code change.
 """

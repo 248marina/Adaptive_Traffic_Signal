@@ -1,0 +1,18 @@
+{
+ "switch": {
+  "additivity_gap": 1.7881393432617188e-07,
+  "spearman_bg": 0.9818181818181818,
+  "spearman_seed": 0.9818181818181818,
+  "top_over_low": 229.42204478018868
+ },
+ "rule_agreement": 0.9922234205596867,
+ "rule_agreement_big_gap": 1.0,
+ "phase1": {
+  "additivity_gap": 1.7881393432617188e-07,
+  "spearman_bg": 0.990909090909091,
+  "spearman_seed": 1.0,
+  "top_over_low": 166.01433998020497
+ },
+ "switch_rate": 0.957370721462224,
+ "n_real": 17617
+}

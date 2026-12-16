@@ -1,150 +1,270 @@
+<div align="center">
+
 # Adaptive Traffic Signal Control with Reinforcement Learning
 
-A 4x4 urban grid (SUMO's `4x4-Lucas` network, 16 signalised junctions) controlled by two
-reinforcement-learning techniques and compared against fixed-time and cyclic baselines.
+**A 4×4 urban grid in SUMO, 16 signalised junctions, controlled by tabular Q-learning and a
+shared-policy PPO agent, explained with XAI and SHAP, and compared against the fixed-time program and
+hand-written cyclic plans.**
 
-The project is a course assignment split by role. Each member works in his own folder and the
-folders do not import from each other; the shared environment is `traffic_env.py` and the
-`sumo_rl/` library.
+*The integrated version of a five-role course project: the two controllers, the comparison, the
+explanation, a recorded viewer, a results dashboard, the report and the deck.*
 
-| Folder | What is there |
+</div>
+
+---
+
+## What this is
+
+Traffic lights on a fixed plan keep giving green to empty roads. This project replaces the plan with a
+controller that looks at the traffic it can see right now and chooses the next green phase. Sixteen
+junctions are controlled at the same time, so the problem is multi-agent: one agent per junction, one
+shared network, one shared demand.
+
+Four things are compared on exactly the same simulation settings:
+
+| Controller | What it is |
 |---|---|
-| `sumo_rl/` | The `sumo-rl` environment library used by every experiment, plus the networks and route files in `sumo_rl/nets/4x4-Lucas/`. |
-| `traffic_env.py` | The shared environment factory: network, route file, `min_green=5`, `delta_time=5`, 3600 s episodes. |
-| `member2/` | Tabular Q-learning, its training and evaluation, and the explainable-AI analysis (surrogate trees, permutation importance). Also evaluates the fixed-time, cyclic and random baselines. See `member2/README_member2.md`. |
-| `member3/` | PPO with one shared policy over the 16 traffic lights, training, evaluation on other demand patterns and traffic levels, learning curves. See `member3/README_member3.md`. |
-| `member4/` | Evaluation and comparison of both techniques: one unified table, paired significance tests, convergence and compute cost, the report figures and the report section. See `member4/README_member4.md`. |
-| `member5/` | SHAP explanations of the PPO policy (member 3's models), with faithfulness, stability and direction tests. See `member5/README_member5.md`. |
-| `docs/` | `DATA_DICTIONARY.md`: every result file in the repository, column by column. |
-| `dashboard/` | React + FastAPI dashboard over the result files: comparison per demand pattern, significance tests, learning curves, SHAP findings, data audit. Needs no SUMO. See `dashboard/README.md`. |
+| **Fixed-time** | SUMO's own static program, the baseline every real junction runs |
+| **Cyclic 5 / 10 / 15 / 30 s** | Hand-written round-robin plans that switch every N seconds. The 10 s plan is the strongest non-learning baseline |
+| **Q-learning** | One tabular Q-table per junction, epsilon-greedy, fine state encoding, plus surrogate explanations |
+| **PPO** | One neural policy shared by all 16 junctions (stable-baselines3), explained with SHAP |
 
-## Environment and multi-agent design
+A seeded random controller is included as a floor.
 
-`traffic_env.make_env()` is the one environment every experiment uses.
+## The numbers
 
-- **Network** `sumo_rl/nets/4x4-Lucas/4x4.net.xml`: a 4x4 grid, 16 signalised junctions.
-- **Demand** `sumo_rl/nets/4x4-Lucas/4x4c1c2c1c2.rou.xml`: 9600 vehicles released in the first
-  3600 s, counted from the flow definitions by `member4/check_route_files.py`. Two other demand
-  files are used for the generalisation test: `4x4c1.rou.xml` (stochastic flows) and
-  `4x4c2.rou.xml` (also 9600 vehicles in the first 3600 s, distributed differently over the
-  entries).
-- **Timing** `num_seconds=3600`, `min_green=5`, `delta_time=5`: one episode is 720 decisions per
-  junction, 11,520 agent-steps in total.
-- **Agents** one per junction, 16 in total. Q-learning keeps one table per junction; PPO uses a
-  single policy shared by all 16 junctions (parameter sharing).
-- **Observation, 11 numbers** green-phase one-hot (2), min-green flag (1), density of the
-  junction's 4 lanes, queue length of the same 4 lanes
-  (`sumo_rl/environment/observations.py`).
-- **Action, 2 values** which green phase to serve next (`sumo_rl/environment/env.py`).
-- **Reward** `diff-waiting-time`, the default: the change in the junction's accumulated waiting
-  time caused by the step.
-- **Metrics** `mean_waiting` (current stop time per vehicle, `traci.vehicle.getWaitingTime`),
-  `mean_queue` (halting vehicles), `mean_speed`, `throughput`, `final_backlogged` (vehicles that
-  never entered the network). `member4/REPORT_member4.md` section 4.1 defines each one and says
-  what each metric can and cannot show.
+Same network (`sumo_rl/nets/4x4-Lucas/4x4.net.xml`), same demand file (`4x4c1c2c1c2.rou.xml`, 9,600
+vehicles released in the first 3,600 s), 3,600 s episodes, `min_green = 5 s`, `delta_time = 5 s`. Ten
+evaluation seeds (100–109) on the training demand, five at the other traffic levels and three on the
+other demand files: 346 runs in total.
 
-The Q-learning agent discretises that observation into a table key
-`(phase, min_green, 8 density/queue bins of 10 levels)`; the 8 numbers appear as `state_2` ...
-`state_9` in `member2/outputs/decision_log.csv`.
+| Controller | Waiting time (s) ↓ | Stopped vehicles ↓ | Speed (m/s) ↑ | Throughput (veh) ↑ |
+|---|---|---|---|---|
+| Fixed-time (SUMO default) | 6.895 ± 0.014 | 124.3 ± 0.3 | 6.23 | 9,292 |
+| Cyclic 10 s | 0.432 ± 0.011 | 35.1 ± 0.8 | 7.63 | 9,332 |
+| Q-learning | 0.518 ± 0.015 | 32.6 ± 1.3 | 8.38 | 9,359 |
+| **PPO, shared policy (300k)** | **0.410 ± 0.026** | **21.4 ± 1.4** | **9.45** | **9,384** |
 
-### What is ours and what is upstream
+Means ± standard deviation over the evaluation seeds. PPO pools three trained models, 30 runs.
+Paired t-tests on the same seeds, training demand:
 
-`sumo_rl/` is the upstream `LucasAlegre/sumo-rl` package, not code we wrote: its `__version__`
-says 1.4.5 and it matches upstream's main branch. One line is changed, in
-`sumo_rl/environment/env.py::encode()`, where the phase index is reduced to a scalar
-(`[0][0]` instead of `[0]`) so that the Q-table key is hashable; four config files under
-`sumo_rl/nets/` differ from upstream only in line endings. Everything else is ours:
-`traffic_env.py`, `member2/` ... `member5/`, and the `4x4-Lucas` network and route files that come
-with `sumo-rl`.
+- Against the **10 s cycle**, PPO cuts waiting time by **5.0 %** (p = 0.021), queue length by **39 %**
+  (p = 3 × 10⁻¹⁰) and raises speed by **24 %**; throughput rises 0.56 % (p = 2.5 × 10⁻⁸).
+- One honest wrinkle: the **5 s** cycle is marginally better on waiting time than the 10 s one
+  (0.429 s against 0.432 s), so against the 5 s plan PPO's waiting-time edge is 4.3 % at p = 0.051 and
+  is **not** established at 5 %. Its queue-length (39 % lower, p = 5 × 10⁻¹⁰) and throughput
+  (0.53 % higher, p = 5 × 10⁻¹⁰) advantages are.
+- PPO beats Q-learning on every metric: waiting −20.8 % (p = 4 × 10⁻⁷), queue −34.5 % (p = 7 × 10⁻⁹).
+- Q-learning is **worse** than the 10 s cycle on waiting time (+19.8 %, p = 3 × 10⁻⁷) while it is
+  better on queue length (−7.1 %, p = 0.001) and speed (+9.8 %).
 
-## Results
+Read it honestly:
 
-`member4/REPORT_member4.md` is the evaluation and comparison section of the report: the tables,
-the figures in `member4/outputs/`, and the honest reading of them, including where the methods do
-not differ and where the data is too thin to say.
+- Both learned controllers beat fixed-time by a wide margin, but so does a hand-written cyclic plan.
+  The comparison that carries information is against the **10 s cycle**, not against fixed-time.
+- Waiting time saturates near zero on this grid once the network is not congested, so it stops
+  separating the methods; queue length, speed and throughput separate them better.
+- The ranking depends on the traffic level. At x1.2 the short cycles and Q-learning post low waiting
+  times only because they leave 1,200–1,340 vehicles outside the network; PPO 600k single-demand leaves
+  3 there and keeps the queue at 55 against 120 for the 10 s cycle. `comparison_analysis/REPORT.md`
+  §4.7 has the whole table.
 
-Short version on the training demand (ten evaluation seeds, 100-109): the default fixed-time
-program averages 6.90 s of waiting per vehicle and 124.3 halting vehicles; a hand-written 5 s
-cyclic plan reaches 0.43 s and 34.9; Q-learning 0.52 s and 32.6; PPO 0.41 s and 21.4. Against the
-best cyclic plan PPO's advantages are established on all three metrics (waiting -5.0%, p = 0.021;
-queue -39%; throughput +0.56%), and Q-learning is significantly worse on waiting time (+19.8%).
-The ranking depends on the traffic level: at x0.8 the 10 s cycle has the lowest waiting time, and
-at x1.2 the short cycles and Q-learning post low waiting times only because they leave 1,200-1,340
-of ~12,000 vehicles outside the network, where PPO 600k single-demand keeps throughput and a third
-of the queue. Section 4.7 of the report has the numbers.
+Every table, per-seed row, interval and caveat is in `comparison_analysis/REPORT.md` and
+`comparison_analysis/outputs/`, and on the dashboard's Comparison, Significance and Data pages.
 
-Explainability, from `member5/RESULTS_member5.md`: on the PPO models, density features carry
-70-84% of the total |SHAP| for the probability of picking phase 1, and the policy agrees with the
-plain rule "give green to the busier pair of lanes" in 88.5-99.2% of decisions. Q-learning's
-surrogate explanations reach a mean held-out fidelity of 0.84 against a 0.54 majority baseline,
-with three of the 16 junctions too low to trust (`member2/outputs/xai_summary.txt`).
+## Look at it first: the recorded viewer (nothing to install)
 
-## Demo and dashboard
+`demo/` is a self-contained page that replays recorded episodes of the three controllers. No Python,
+no SUMO, no internet.
 
-Two things can be shown, and they answer different questions.
+1. Unzip the repository anywhere.
+2. Open `demo/index.html` in Chrome, Edge, Firefox or Safari (double-click it, or drag it into a
+   browser window).
+3. You should see a dark page titled *Adaptive Traffic Signal Control*: a flat schematic of 16
+   junctions, cars moving along the roads, a control bar with Pause, speed buttons, *Whole grid* /
+   *Close-up* and a timeline, and a panel listing Fixed-time, Q-learning and PPO. Clicking one replays
+   that controller's recorded episode. **Results** shows the measured table, **How it works** the
+   method, and **3D view** opens the perspective view of the same episode.
 
-`dashboard/` is a React frontend with a FastAPI backend over the result files in this repository.
-It shows the comparison per demand pattern with the run-to-run spread, the paired significance
-tests with their intervals, the learning curves and compute cost, the SHAP findings, and an audit
-page listing every file it reads with the project's own consistency checks. It reads the
-committed CSVs, so it needs no SUMO and no GPU. Two commands, in `dashboard/README.md`:
+Keep the rest of `demo/` beside `index.html`; the page loads its data and code from there. It is a
+replay of recorded state, not a live simulation. If the browser refuses to load local files:
 
-```powershell
-cd dashboard\backend  && pip install -r requirements.txt && python -m uvicorn app.main:app --port 8000
-cd dashboard\frontend && npm install && npm run dev
+```bash
+python -m http.server 8000 --directory demo   # then open http://localhost:8000
 ```
 
-For the simulator itself, SUMO's own GUI:
+## The results dashboard (Python + Node, no SUMO)
 
-- `build_env.py` opens `4x4.net.xml` in `sumo-gui` and steps it with random actions for 500 steps,
-  which shows the 16 junctions switching.
-- `traffic_env.make_env(use_gui=True)` gives the same view with a trained controller driving it.
-  The member scripts hard-code `use_gui=False`, so the GUI is started from the command line, not
-  from inside them.
+`dashboard/` is a React front end with a FastAPI back end over the result files this repository
+commits. It answers the questions a reader of the comparison report actually has: which controller
+wins on each demand pattern, by how much, whether the difference survives a paired test, how the
+policies learned, what the explainability analysis found, and which files every number came from.
 
-## Requirements
+It reads the CSVs, JSON and text files in `qlearning_agent/outputs/`, `ppo_agent/outputs/`,
+`comparison_analysis/outputs/` and `explainability/results/shap/` on every request. It holds no second
+copy of any number, runs no simulation and trains nothing.
 
-Python 3.11 and SUMO. `requirements.txt` is the install list for the whole project. SUMO appears as
-four packages (`eclipse-sumo`, `libsumo`, `sumolib`, `traci`) and they must all be the same
-release, which is why the file pins 1.29.0 for all four. The numerical and plotting libraries are
-pinned to the versions recorded in `requirements_member2.txt`; the PPO and SHAP libraries are given
-as minimum versions because no exact version was recorded for them.
-
-`requirements_member2.txt` is the raw `pip freeze` of member 2's Windows machine and is kept for
-reference only: it mixes SUMO 1.20 (`eclipse-sumo`, `traci`, `sumolib`) with `libsumo` 1.29, and it
-points `sumo-rl` at a fork commit. Use `requirements.txt`.
-
-## Running it
-
-From the repository root:
+Two terminals, from the repository root. The API on port 8000:
 
 ```powershell
+cd dashboard\backend
 py -3.11 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-pip install -e .
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
-`pip install -e .` installs the `sumo_rl` package in this repository, so the environment library
-is the one the experiments used.
-
-Then follow the README of the folder you need:
-
-| Folder | Command | Needs SUMO |
-|---|---|---|
-| `member2/` | `python -m member2.verify_setup`, then `python -m member2.run_all` | yes |
-| `member3/` | `python -m member3.train_ppo --timesteps 300000 --seed 1 --libsumo`, then `python -m member3.eval_ppo --model member3/models/ppo_4x4_300000_s1.zip --libsumo` | yes |
-| `member4/` | `python member4/build_comparison.py`, then `make_plots.py`, `convergence_and_cost.py`, `verify_outputs.py` | no |
-| `member5/` | `python -m member5.validate_policy --model member3/models/ppo_4x4_300000_s1.zip --expected member3/outputs/eval_ppo_4x4_300000_s1.csv`, then `python -m member5.shap_ppo --model ... --tag single_s1`, then `python -m member5.compare_models` | yes |
-| `dashboard/` | `python -m uvicorn app.main:app --port 8000` in `dashboard/backend`, `npm run dev` in `dashboard/frontend` | no |
-
-`member4/` needs no simulator: it reads the result files that are committed in
-`member2/outputs/` and `member3/outputs/`, and `member4/verify_outputs.py` exits 0 only when every
-number in its tables traces back to them.
+The interface on port 5173:
 
 ```powershell
-python member4\build_comparison.py
-python member4\make_plots.py
-python member4\convergence_and_cost.py
-python member4\verify_outputs.py
+cd dashboard\frontend
+npm install
+npm run dev
 ```
+
+Open <http://localhost:5173>. Check the API with <http://127.0.0.1:8000/api/health>, which returns the
+repository root it resolved. To run everything from one server, `npm run build` in `dashboard/frontend`
+and then start the backend alone: it serves the built interface at <http://127.0.0.1:8000>.
+
+The folder names it reads are resolved in one place, `dashboard/backend/app/config.py`, and the
+dashboard falls back to the per-member folder names if only those are present.
+[`dashboard/README.md`](dashboard/README.md) lists every page and every endpoint.
+
+## Run the experiments
+
+Python 3.10 or 3.11 and about 2 GB of disk for the RL libraries. SUMO comes from pip, there is nothing
+to install system-wide.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
+
+python check_obs.py                # 16 agents, 11-value state, 2 green phases per junction
+python run_checks.py               # every check in the repository, one PASS/FAIL table
+python evaluate_all.py --libsumo   # fixed-time, cyclic-10s, Q-learning and PPO, same seeds
+```
+
+`evaluate_all.py` writes `results/comparison_long.csv`, `results/comparison_summary.csv` and a run
+manifest with the model checksums. That file is the independent re-evaluation of the four methods on
+seeds 100–102; the analysis tables the report and the dashboard use are built by
+`comparison_analysis/build_comparison.py` from the per-package result files:
+
+```bash
+python comparison_analysis/build_comparison.py   # rebuilds comparison_analysis/outputs/
+python comparison_analysis/verify_outputs.py     # re-derives every number from the source files
+```
+
+`verify_outputs.py` exits 0 with `ALL CHECKS PASSED` when the tables, the improvement percentages, the
+paired tests and the compute-cost rows all trace back to the files that produced them.
+
+To open SUMO's own GUI, `python build_env.py` steps the network with random actions for 500 steps, and
+`traffic_env.make_env(use_gui=True)` does the same with a trained controller driving it.
+
+## What is in the repository
+
+Two layers, on purpose. The work packages are named after what they contain; the per-member folders
+are the original role folders, kept as they were submitted. They hold the same work, and the result
+files are identical.
+
+```
+.
+├── traffic_env.py              the one environment factory: network, demand, min_green, delta_time, 3600 s
+├── sumo_setup.py               sets SUMO_HOME from the pip-installed SUMO package
+├── build_env.py                builds the environment and steps it 500 times
+├── check_obs.py                prints the observation layout of one junction
+├── evaluate_all.py             one evaluation script: every method, same seeds, one comparison CSV
+├── run_checks.py               one command that runs every check in the repository
+├── sumo_rl/                    the sumo-rl environment library and the networks in sumo_rl/nets/
+│
+├── qlearning_agent/            Q-learning: training, tuning, baselines, XAI surrogates, plots
+├── ppo_agent/                  PPO: training, evaluation, learning curves, bounded tuning
+├── comparison_analysis/        comparison tables, data checks, significance, figures, report section
+├── explainability/             SHAP explanations of the PPO policy
+│
+├── demo/                       recorded viewer: 2D schematic, separate 3D city view, results tab
+├── dashboard/                  results dashboard: React front end + FastAPI back end over the CSVs
+├── results/                    the evaluate_all.py re-evaluation and its run manifest
+├── report/                     the report (PDF + editable DOCX) and its figures
+├── slides/                     the presentation (PPTX + PDF)
+├── docs/                       the data dictionary and the requirements matrix
+│
+├── member2/                    Q-learning (role 2), original folder
+├── member3/                    PPO (role 3), original folder
+├── member4/                    evaluation and comparison (role 4), original folder
+└── member5/                    SHAP explainability (role 5), original folder
+```
+
+Every folder has its own README with the commands for that part. `docs/DATA_DICTIONARY.md` describes
+every result file column by column.
+
+## The report and the deck
+
+| File | What it is |
+|---|---|
+| `report/Adaptive_Traffic_Signal_Report.pdf` | the report, eleven A4 pages |
+| `report/Adaptive_Traffic_Signal_Report.docx` | the same report, editable |
+| `slides/Adaptive_Traffic_Signal_Presentation.pptx` | the deck, 15 slides, editable |
+| `slides/Adaptive_Traffic_Signal_Presentation.pdf` | the deck as PDF |
+
+**A note on the two evaluations.** The report and the deck are the submitted documents, built on the
+three-seed evaluation (seeds 100–102). The result files in this repository are the later ten-seed final
+evaluation, which is what the tables, the significance tests and the dashboard read. The measured
+means agree to the third decimal; the one claim that moved is the waiting-time contrast against the
+10 s cycle, from p = 0.19 at three seeds to p = 0.021 at ten. Where the documents and the result files
+disagree on significance, the result files are the current ones, and
+`comparison_analysis/REPORT.md` §4.5 is the section that says so.
+
+## How the numbers were produced
+
+- **Network and demand.** `4x4-Lucas`: 16 signalised junctions, 9600 vehicles released in the first
+  3600 s from `4x4c1c2c1c2.rou.xml`. Generalisation runs use `4x4c1.rou.xml` (stochastic flows),
+  `4x4c2.rou.xml` (same volume, different distribution) and SUMO's `--scale` at 0.8 and 1.2.
+- **Episode.** 3600 s, `min_green = 5 s`, `delta_time = 5 s`: 720 decisions per junction, 11,520
+  agent-steps per episode.
+- **Observation and action.** Eleven numbers per junction (green-phase one-hot, min-green flag, four
+  lane densities, four queue lengths) and two actions (which green phase to serve next).
+- **Reward.** `diff-waiting-time`, the change in the junction's accumulated waiting time.
+- **Metrics.** `mean_waiting` is a *current stop time* (`traci.vehicle.getWaitingTime`), not a trip
+  delay; `mean_queue` counts halting vehicles; `mean_speed`; `throughput`; and `final_backlogged` for
+  the vehicles that never entered the network. Definitions and their limits are in
+  `docs/DATA_DICTIONARY.md`.
+- **Statistics.** Paired t-tests over the evaluation seeds, with Cohen's dz and a 95 % interval. A
+  difference is called established only when p < 0.05. Seeds are shared by every controller, so the
+  same seed means the same traffic.
+
+## What the numbers do not say
+
+- Waiting time is a stop time, not a trip delay, so it cannot be compared with a queueing-theory
+  average delay, and it is small in absolute terms on this grid.
+- Ten seeds is enough to establish large differences, not small ones; the intervals are in
+  `comparison_analysis/outputs/significance.csv`.
+- The default fixed-time program is a weak baseline. Most of the improvement over it comes from the
+  baseline, not from learning.
+- Two demand files are the weakest scenarios and are flagged as such; no claim rests on them.
+- The explanations are post-hoc: SHAP describes the policy, it does not prove the policy reasons the
+  way a human would.
+
+## Who wrote what
+
+The project was split by role. `docs/REQUIREMENTS_MATRIX.md` maps every requirement to the file that
+satisfies it and to the evidence it was run.
+
+| Role | Part | Where it lives now |
+|---|---|---|
+| 1 | Environment and multi-agent design | `traffic_env.py`, `sumo_rl/`, `check_obs.py`, `build_env.py` |
+| 2 | Q-learning and its surrogate explanations | `qlearning_agent/` (`member2/`) |
+| 3 | PPO with a shared policy | `ppo_agent/` (`member3/`) |
+| 4 | Evaluation, comparison and significance | `comparison_analysis/` (`member4/`), `dashboard/` |
+| 5 | SHAP explanations of the PPO policy | `explainability/` (`member5/`) |
+| 6 | Demo, GUI and the report | `demo/`, `report/`, `slides/` |
+
+`sumo_rl/` is the upstream `LucasAlegre/sumo-rl` package, not our code; one line in
+`sumo_rl/environment/env.py::encode()` is changed so the Q-table key is hashable. Everything else is
+ours.
+
+## Licence and credit
+
+Code under the repository's `LICENSE`. `sumo_rl/` keeps its own upstream licence and citation; see
+`CITATION.bib`. The networks under `sumo_rl/nets/` come from `sumo-rl` and their original sources.

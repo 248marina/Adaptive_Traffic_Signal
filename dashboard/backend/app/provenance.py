@@ -146,7 +146,7 @@ def provenance() -> dict[str, Any]:
             }
         )
     tables_md = store.text(config.M4_OUT / "tables.md")
-    report = store.text(config.REPO_ROOT / "member4" / "REPORT_member4.md")
+    report = store.text(config.REPO_ROOT / "comparison_analysis" / "REPORT.md")
     dictionary = store.text(config.REPO_ROOT / "docs" / "DATA_DICTIONARY.md")
     return {
         "repo": {

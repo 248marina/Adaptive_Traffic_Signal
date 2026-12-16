@@ -1,0 +1,10 @@
+timesteps=5000,seconds=1000,seed=42,train_time_s=216.3
+timesteps=5000,seconds=1000,seed=42,train_time_s=222.2
+timesteps=5000,seconds=1000,seed=42,train_time_s=19.9
+timesteps=300000,seconds=3600,seed=42,train_time_s=543.2
+tag=300000_s1,timesteps=300000,seconds=3600,seed=1,lr=0.0003,n_steps=128,train_time_s=496.9
+tag=300000_s2,timesteps=300000,seconds=3600,seed=2,lr=0.0003,n_steps=128,train_time_s=564.1
+tag=600000_s1_multi,timesteps=614400,seconds=3600,seed=1,lr=0.0003,n_steps=128,routes=3x4,train_time_s=962.5
+tag=600000_s1,timesteps=600064,seconds=3600,seed=1,lr=0.0003,n_steps=128,routes=1x1,train_time_s=871.8
+tag=600000_s2_multi,timesteps=614400,seconds=3600,seed=2,lr=0.0003,n_steps=128,routes=3x4,train_time_s=937.7
+tag=600000_s2,timesteps=600064,seconds=3600,seed=2,lr=0.0003,n_steps=128,routes=1x1,train_time_s=1404.7

@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D view · Adaptive Traffic Signal Control</title>
+<style>
+  :root {
+    --bg: #070C15;
+    --panel: #0F1A2B;
+    --line: rgba(148,178,220,0.16);
+    --text: #E8EDF5;
+    --muted: rgba(232,237,245,0.55);
+    --green: #22E39A;
+    --red: #FF4D63;
+    --cyan: #38BDF8;
+    --amber: #FFB020;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+
+  .top {
+    position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 14px;
+    padding: 12px 18px; flex-wrap: wrap;
+    background: linear-gradient(180deg, rgba(7,12,21,0.92), rgba(7,12,21,0));
+    pointer-events: none;
+  }
+  .top > * { pointer-events: auto; }
+  .title { font-size: 14px; font-weight: 600; letter-spacing: 0.2px; }
+  .title small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; letter-spacing: 0.3px; margin-top: 2px; }
+  .spacer { flex: 1; }
+  a.back {
+    color: #7fe3b6; text-decoration: none; font-size: 12.5px; padding: 7px 13px; border-radius: 999px;
+    border: 1px solid rgba(34,227,154,0.35); background: rgba(34,227,154,0.08);
+  }
+  a.back:hover { background: rgba(34,227,154,0.16); }
+
+  .bar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; width: max-content;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    padding: 8px 10px; border-radius: 13px;
+    background: rgba(10,17,29,0.88); border: 1px solid var(--line);
+    backdrop-filter: blur(8px); max-width: calc(100vw - 24px);
+  }
+  .bar button {
+    font-family: inherit; font-size: 12px; color: var(--text); cursor: pointer;
+    background: #16223A; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px;
+  }
+  .bar button.active { background: rgba(34,227,154,0.16); border-color: rgba(34,227,154,0.45); color: var(--green); }
+  .bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+  .bar .speed-note { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+  .hud {
+    position: fixed; left: 18px; top: 74px; display: flex; flex-direction: column; gap: 7px;
+    font-size: 12px; color: var(--muted);
+    background: rgba(8,14,24,0.78); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; backdrop-filter: blur(6px);
+  }
+  .hud b { color: var(--text); font-weight: 600; margin-left: 6px; font-size: 13px; }
+  .hud .time b { color: var(--cyan); }
+  .hud .signal b { color: var(--green); font-size: 12px; }
+
+  #nogl {
+    position: fixed; inset: 0; display: none; place-items: center; text-align: center;
+    padding: 30px; background: var(--bg); z-index: 10;
+  }
+  #nogl img { max-width: min(920px, 92vw); border: 1px solid var(--line); border-radius: 12px; }
+  #nogl p { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+
+  @media (max-width: 760px) {
+    .top { padding: 10px 12px; gap: 8px; }
+    .title { font-size: 12.5px; }
+    .title small { display: none; }
+    .hud { top: 62px; left: 12px; gap: 5px; font-size: 11px; }
+    .hud b { font-size: 12px; }
+    .bar { bottom: 10px; gap: 6px; padding: 8px; }
+    .bar button { padding: 5px 8px; font-size: 11.5px; }
+    .bar .speed-note { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="top">
+  <div class="title">3D view · Adaptive Traffic Signal Control
+    <small>recorded SUMO episode · same run as the 2D schematic</small>
+  </div>
+  <div class="spacer"></div>
+  <a class="back" href="index.html">&larr; 2D schematic</a>
+</div>
+
+<div class="hud">
+  <div class="time">simulation time<b id="hud-time">0 s</b></div>
+  <div>waiting / veh<b id="hud-waiting">0</b></div>
+  <div>stopped<b id="hud-stopped">0</b></div>
+  <div class="signal">green<b id="hud-signal">–</b></div>
+</div>
+
+<div class="bar">
+  <button id="play">❚❚ Pause</button>
+  <button data-speed="0.5">0.5×</button>
+  <button data-speed="1" class="active">1×</button>
+  <button data-speed="2">2×</button>
+  <button data-speed="4">4×</button>
+  <span class="sep"></span>
+  <button data-cam="street">Street</button>
+  <button data-cam="grid" class="active">Whole grid</button>
+  <button data-cam="detail">Close-up</button>
+  <span class="sep"></span>
+  <button data-method="fixed-time">Fixed-time</button>
+  <button data-method="q-learning">Q-learning</button>
+  <button data-method="ppo" class="active">PPO</button>
+  <span class="speed-note" id="speed-note">4× real time</span>
+</div>
+
+<div id="nogl">
+  <div>
+    <img src="assets/view3d_fallback.png" alt="Recorded frame of the 3D view" />
+    <p>This browser cannot start WebGL, so a recorded frame is shown instead.</p>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="data/network.js"></script>
+<script src="data/replay_fixed_time.js"></script>
+<script src="data/replay_q_learning.js"></script>
+<script src="data/replay_ppo.js"></script>
+<script src="replay.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var NET = window.NETWORK;
+  var REPLAYS = window.REPLAYS || {};
+  var COL = window.REPLAY.COL;
+  var BASE_RATE = 4;          // simulated seconds per wall-clock second at 1x
+  var CENTRE = { x: 375, y: 375 };
+
+  var method = "ppo";
+  var state = null;
+  var time = 0;
+  var playing = true;
+  var speed = 1;
+  var lastNow = 0;
+  var focus = "5";
+
+  // ------------------------------------------------------------- renderer
+  var host = document.getElementById("stage");
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (error) {
+    document.getElementById("nogl").style.display = "grid";
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x101B2C, 1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x101B2C, 640, 1750);
+
+  var camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 4000);
+
+  scene.add(new THREE.HemisphereLight(0xa8c8ff, 0x141c28, 1.25));
+  var sun = new THREE.DirectionalLight(0xdce8ff, 1.45);
+  sun.position.set(-300, 520, 260);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -520;
+  sun.shadow.camera.right = 520;
+  sun.shadow.camera.top = 520;
+  sun.shadow.camera.bottom = -520;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 1800;
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+
+  // Everything is built in SUMO metres: x east, y north. three.js is y-up, so
+  // world (x, y) becomes scene (x, 0, -y). Nothing is scaled up or down, so
+  // roads, cars and buildings share one scale.
+  function wx(x) { return x - CENTRE.x; }
+  function wz(y) { return -(y - CENTRE.y); }
+
+  var world = new THREE.Group();
+  scene.add(world);
+
+  // ---------------------------------------------------------------- ground
+  var ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(760, 760),
+    new THREE.MeshLambertMaterial({ color: 0x142033 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0;
+  ground.receiveShadow = true;
+  world.add(ground);
+
+  // ----------------------------------------------------------------- roads
+  var roadMat = new THREE.MeshLambertMaterial({ color: 0x53698F });
+  var kerbMat = new THREE.MeshLambertMaterial({ color: 0x6C86AE });
+  var laneMat = new THREE.MeshBasicMaterial({ color: 0xD6E2F5, transparent: true, opacity: 0.45 });
+
+  NET.edges.forEach(function (edge) {
+    var shape = edge.shape;
+    var width = Math.max(6.4, edge.lanes * 3.2);
+    for (var i = 1; i < shape.length; i++) {
+      var a = shape[i - 1], b = shape[i];
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      var len = Math.hypot(dx, dy);
+      if (len < 0.01) { continue; }
+      var angle = Math.atan2(dy, dx);
+      var mid = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+      var kerb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, width + 1.6), kerbMat);
+      kerb.receiveShadow = true;
+      kerb.position.set(wx(mid.x), 0.06, wz(mid.y));
+      kerb.rotation.y = angle;
+      world.add(kerb);
+      var road = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, width), roadMat);
+      road.receiveShadow = true;
+      road.position.set(wx(mid.x), 0.10, wz(mid.y));
+      road.rotation.y = angle;
+      world.add(road);
+      // Lane divider, sitting a hair above the asphalt.
+      var lane = new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 0.28), laneMat);
+      lane.position.set(wx(mid.x), 0.18, wz(mid.y));
+      lane.rotation.y = angle;
+      world.add(lane);
+    }
+  });
+
+  // Pavement strips either side of every road, so the street has an edge.
+  var paveMat = new THREE.MeshLambertMaterial({ color: 0x33425C });
+  NET.edges.forEach(function (edge) {
+    var shape = edge.shape;
+    var width = Math.max(6.4, edge.lanes * 3.2);
+    for (var i = 1; i < shape.length; i++) {
+      var a = shape[i - 1], b = shape[i];
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      var len = Math.hypot(dx, dy);
+      if (len < 0.01) { continue; }
+      var angle = Math.atan2(dy, dx);
+      var nx = -dy / len, ny = dx / len;
+      var mid = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+      for (var side = -1; side <= 1; side += 2) {
+        var off = (width / 2 + 2.4) * side;
+        var strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 4.4), paveMat);
+        strip.position.set(wx(mid.x + nx * off), 0.11, wz(mid.y + ny * off));
+        strip.rotation.y = angle;
+        strip.receiveShadow = true;
+        world.add(strip);
+      }
+    }
+  });
+
+  // Crossings: white bars across each approach, just before the stop line.
+  var crossMat = new THREE.MeshBasicMaterial({ color: 0xE6EDF7, transparent: true, opacity: 0.72 });
+  NET.edges.forEach(function (edge) {
+    if (!NET.lights[edge.to]) { return; }
+    var shape = edge.shape;
+    var end = shape[shape.length - 1];
+    var prev = shape[shape.length - 2] || end;
+    var dx = end[0] - prev[0], dy = end[1] - prev[1];
+    var len = Math.hypot(dx, dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var width = Math.max(6.4, edge.lanes * 3.2);
+    for (var k = 0; k < 4; k++) {
+      var back = 6.5 + k * 1.5;
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.04, 0.7), crossMat);
+      bar.position.set(wx(end[0] - ux * back), 0.19, wz(end[1] - uy * back));
+      bar.rotation.y = Math.atan2(uy, ux);
+      world.add(bar);
+    }
+  });
+
+  // Junction pads, so intersections read as places and not as crossings.
+  var padMat = new THREE.MeshLambertMaterial({ color: 0x364764 });
+  Object.keys(NET.nodes).forEach(function (id) {
+    var node = NET.nodes[id];
+    if (node.type !== "traffic_light") { return; }
+    var pad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 13), padMat);
+    pad.position.set(wx(node.x), 0.12, wz(node.y));
+    pad.receiveShadow = true;
+    world.add(pad);
+  });
+
+  // ------------------------------------------------------------- buildings
+  // Facades are drawn into a canvas at load time: a window grid with a few
+  // windows lit, on a wall tone. No image files, so the archive stays small.
+  function facadeTexture(wallHex, litHex, seed, cols, rows) {
+    var c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    var g = c.getContext("2d");
+    g.fillStyle = wallHex; g.fillRect(0, 0, 128, 128);
+    var pad = 4;
+    var cw = (128 - pad * 2) / cols, ch = (128 - pad * 2) / rows;
+    for (var r = 0; r < rows; r++) {
+      for (var k = 0; k < cols; k++) {
+        var n = Math.sin((r * 12.9898 + k * 78.233 + seed * 37.719)) * 43758.5453;
+        var v = n - Math.floor(n);
+        g.fillStyle = v > 0.62 ? litHex : "rgba(16,26,42,0.92)";
+        g.fillRect(pad + k * cw + cw * 0.16, pad + r * ch + ch * 0.16, cw * 0.68, ch * 0.56);
+      }
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+  // Eight wall/window combinations, so neighbouring blocks do not share one
+  // facade: four wall tones, two window rhythms each.
+  var WALLS = [
+    { wall: "#4A5F82", lit: "#FFE2A8" },
+    { wall: "#3E5273", lit: "#FFD9A0" },
+    { wall: "#56698C", lit: "#E9F2FF" },
+    { wall: "#42536F", lit: "#FFE9BE" },
+    { wall: "#5B6B84", lit: "#FFF0CC" },
+    { wall: "#384A66", lit: "#FFE8B0" },
+    { wall: "#61708A", lit: "#E4EEFF" },
+    { wall: "#46586F", lit: "#FFDFA6" }
+  ];
+  var baseTex = WALLS.map(function (w, i) {
+    return facadeTexture(w.wall, w.lit, i + 1, i % 2 === 0 ? 6 : 4, i < 4 ? 8 : 6);
+  });
+  var roofMat = new THREE.MeshLambertMaterial({ color: 0x48608A });
+  var plantMat = new THREE.MeshLambertMaterial({ color: 0x53688F });
+
+  var ROAD_X = [0, 150, 300, 450, 600, 750];
+  function rand(seed) {
+    var x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  for (var bi = 0; bi < 5; bi++) {
+    for (var bj = 0; bj < 5; bj++) {
+      var x0 = ROAD_X[bi] + 14, x1 = ROAD_X[bi + 1] - 14;
+      var y0 = ROAD_X[bj] + 14, y1 = ROAD_X[bj + 1] - 14;
+      if (x1 - x0 < 40 || y1 - y0 < 40) { continue; }
+      var seed = bi * 17 + bj * 7 + 3;
+      var count = 2 + Math.floor(rand(seed) * 2);
+      for (var k = 0; k < count; k++) {
+        var fw = 30 + rand(seed + k * 5) * 40;
+        var fd = 30 + rand(seed + k * 11) * 40;
+        var cx = x0 + (x1 - x0) * (0.24 + 0.52 * rand(seed + k * 3));
+        var cy = y0 + (y1 - y0) * (0.24 + 0.52 * rand(seed + k * 9));
+        cx = Math.max(x0 + fw / 2, Math.min(x1 - fw / 2, cx));
+        cy = Math.max(y0 + fd / 2, Math.min(y1 - fd / 2, cy));
+        var height = 18 + rand(seed + k * 13) * 46;
+        var tex = baseTex[(k * 5 + bi * 3 + bj * 7 + Math.floor(rand(seed + k) * 8)) % baseTex.length].clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(1, Math.round(fw / 14)), Math.max(1, Math.round(height / 12)));
+        var mat = new THREE.MeshLambertMaterial({ map: tex });
+        var mesh = new THREE.Mesh(new THREE.BoxGeometry(fw, height, fd), mat);
+        mesh.position.set(wx(cx), height / 2, wz(cy));
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        world.add(mesh);
+        // Parapet: a slightly wider slab on the roof, so the top edge reads.
+        var parapet = new THREE.Mesh(new THREE.BoxGeometry(fw + 1.4, 1.4, fd + 1.4), roofMat);
+        parapet.position.set(wx(cx), height + 0.7, wz(cy));
+        parapet.castShadow = true;
+        world.add(parapet);
+        // Roof plant on the taller blocks.
+        if (height > 34) {
+          var plant = new THREE.Mesh(new THREE.BoxGeometry(fw * 0.34, 2.6, fd * 0.3), plantMat);
+          plant.position.set(wx(cx) + fw * 0.12, height + 2.7, wz(cy) - fd * 0.1);
+          plant.castShadow = true;
+          world.add(plant);
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- signals
+  var approaches = [];
+  NET.edges.forEach(function (edge) {
+    if (!NET.lights[edge.to]) { return; }
+    var shape = edge.shape;
+    var end = shape[shape.length - 1];
+    var prev = shape[shape.length - 2] || end;
+    var dx = end[0] - prev[0], dy = end[1] - prev[1];
+    var len = Math.hypot(dx, dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var width = Math.max(6.4, edge.lanes * 3.2);
+    approaches.push({
+      junction: edge.to, edge: edge.id,
+      x: end[0] - ux * 5.0 + uy * (width * 0.62),
+      y: end[1] - uy * 5.0 - ux * (width * 0.62)
+    });
+  });
+
+  var lampGeo = new THREE.SphereGeometry(0.42, 10, 8);
+  var lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  var lamps = new THREE.InstancedMesh(lampGeo, lampMat, approaches.length);
+  lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  world.add(lamps);
+
+  var poleGeo = new THREE.CylinderGeometry(0.16, 0.2, 5.4, 8);
+  var poleMat = new THREE.MeshLambertMaterial({ color: 0x8FA2BE });
+  var poles = new THREE.InstancedMesh(poleGeo, poleMat, approaches.length);
+  poles.castShadow = true;
+
+  // The head: a dark housing turned to face the traffic coming at it.
+  var headGeo = new THREE.BoxGeometry(0.62, 1.5, 0.42);
+  var headMat = new THREE.MeshLambertMaterial({ color: 0x1B2434 });
+  var heads = new THREE.InstancedMesh(headGeo, headMat, approaches.length);
+
+  var m4 = new THREE.Matrix4();
+  var q4 = new THREE.Quaternion();
+  var v3 = new THREE.Vector3();
+  var one = new THREE.Vector3(1, 1, 1);
+  var yAxis = new THREE.Vector3(0, 1, 0);
+  approaches.forEach(function (ap, i) {
+    var face = Math.atan2(-(ap.y - NET.nodes[ap.junction].y), (ap.x - NET.nodes[ap.junction].x));
+    // pole
+    m4.makeTranslation(wx(ap.x), 2.7, wz(ap.y));
+    poles.setMatrixAt(i, m4);
+    // housing, turned toward the approach
+    q4.setFromAxisAngle(yAxis, face);
+    m4.compose(new THREE.Vector3(wx(ap.x), 5.4, wz(ap.y)), q4, one);
+    heads.setMatrixAt(i, m4);
+    // one lamp on the face the driver sees
+    v3.set(wx(ap.x), 5.4, wz(ap.y));
+    v3.x += Math.sin(face) * 0.28;
+    v3.z += Math.cos(face) * 0.28;
+    m4.compose(v3, q4, one);
+    lamps.setMatrixAt(i, m4);
+  });
+  poles.instanceMatrix.needsUpdate = true;
+  heads.instanceMatrix.needsUpdate = true;
+  lamps.instanceMatrix.needsUpdate = true;
+  world.add(poles);
+  world.add(heads);
+
+  var greenCol = new THREE.Color(COL.green);
+  var redCol = new THREE.Color(COL.red);
+  var amberCol = new THREE.Color(COL.amber);
+  approaches.forEach(function (ap, i) { lamps.setColorAt(i, redCol); });
+  if (lamps.instanceColor) { lamps.instanceColor.needsUpdate = true; }
+
+  // ------------------------------------------------------------------- cars
+  // A car is assembled from boxes and cylinders in code: body, cabin with
+  // glazing, four wheels, headlights and tail lights. No model files, so the
+  // archive stays self-contained, and the same shape is used for every car.
+  function paint(geo, hex) {
+    var c = new THREE.Color(hex);
+    var n = geo.attributes.position.count;
+    var arr = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    return geo;
+  }
+  function partBox(w, h, d, x, y, z, hex) {
+    var g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.translate(x, y, z);
+    return paint(g, hex);
+  }
+  function partWheel(x, y, z) {
+    var g = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 10).toNonIndexed();
+    g.rotateZ(Math.PI / 2);
+    g.translate(x, y, z);
+    return paint(g, "#14181F");
+  }
+  function mergeParts(parts) {
+    var total = 0;
+    parts.forEach(function (g) { total += g.attributes.position.count; });
+    var position = new Float32Array(total * 3);
+    var normal = new Float32Array(total * 3);
+    var colour = new Float32Array(total * 3);
+    var offset = 0;
+    parts.forEach(function (g) {
+      position.set(g.attributes.position.array, offset * 3);
+      normal.set(g.attributes.normal.array, offset * 3);
+      colour.set(g.attributes.color.array, offset * 3);
+      offset += g.attributes.position.count;
+    });
+    var merged = new THREE.BufferGeometry();
+    merged.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    merged.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    merged.setAttribute("color", new THREE.BufferAttribute(colour, 3));
+    return merged;
+  }
+  function carGeometry(bodyHex) {
+    var glass = "#22303F";
+    return mergeParts([
+      partBox(1.84, 0.62, 4.30, 0, 0.66, 0, bodyHex),        // body
+      partBox(1.66, 0.52, 2.10, 0, 1.20, 0.12, glass),       // cabin glazing
+      partBox(1.70, 0.12, 2.14, 0, 1.48, 0.12, bodyHex),     // roof
+      partBox(1.86, 0.16, 4.34, 0, 0.42, 0, "#1B2433"),      // sill
+      partWheel(0.92, 0.34, -1.36), partWheel(-0.92, 0.34, -1.36),
+      partWheel(0.92, 0.34, 1.36), partWheel(-0.92, 0.34, 1.36),
+      partBox(0.36, 0.18, 0.12, 0.62, 0.78, -2.16, "#FFF6D8"),   // headlights
+      partBox(0.36, 0.18, 0.12, -0.62, 0.78, -2.16, "#FFF6D8"),
+      partBox(0.34, 0.16, 0.10, 0.62, 0.80, 2.16, "#FF4D63"),    // tail lights
+      partBox(0.34, 0.16, 0.10, -0.62, 0.80, 2.16, "#FF4D63")
+    ]);
+  }
+
+  var CAR_COLOURS = ["#E9EEF6", "#B9C4D2", "#3B4A5E", "#3E6FB0", "#8E3B3B"];
+  var MAX_PER_VARIANT = 180;
+  var carMeshes = CAR_COLOURS.map(function (hex) {
+    var mesh = new THREE.InstancedMesh(
+      carGeometry(hex),
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x20293a, emissiveIntensity: 1.0 }),
+      MAX_PER_VARIANT
+    );
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    world.add(mesh);
+    return mesh;
+  });
+
+  // ---------------------------------------------------------------- camera
+  var orbit = { yaw: -0.7, pitch: 0.62, dist: 560, target: new THREE.Vector3(0, 0, 0) };
+  var preset = "grid";
+
+  function applyCamera() {
+    var cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+    camera.position.set(
+      orbit.target.x + orbit.dist * cp * Math.sin(orbit.yaw),
+      orbit.target.y + orbit.dist * sp,
+      orbit.target.z + orbit.dist * cp * Math.cos(orbit.yaw)
+    );
+    camera.lookAt(orbit.target);
+  }
+
+  // Place the orbit camera from an eye point and a look-at point, in SUMO metres.
+  function setCamera(eyeX, eyeY, eyeZ, lookX, lookY, lookZ) {
+    var ex = wx(eyeX), ey = eyeY, ez = wz(eyeZ);
+    var tx = wx(lookX), ty = lookY, tz = wz(lookZ);
+    var dx = ex - tx, dy = ey - ty, dz = ez - tz;
+    orbit.dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    orbit.pitch = Math.asin(dy / orbit.dist);
+    orbit.yaw = Math.atan2(dx, dz);
+    orbit.target.set(tx, ty, tz);
+    applyCamera();
+  }
+
+  function setPreset(name) {
+    preset = name;
+    var portrait = window.innerHeight > window.innerWidth;
+    if (name === "grid") {
+      setCamera(375 + 470, portrait ? 520 : 400, 375 + 610, 375, 0, 375);
+    } else if (name === "street") {
+      // Standing on the road at y = 450, looking east along it. In portrait the
+      // camera looks further down so the frame is road, not sky.
+      if (portrait) { setCamera(40, 30, 452, 200, -3, 452); }
+      else { setCamera(40, 21, 452, 330, 6, 452); }
+    } else {
+      var node = NET.nodes[focus];
+      setCamera(node.x - 52, 46, node.y - 62, node.x, 0, node.y);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cam]"), function (button) {
+      button.classList.toggle("active", button.getAttribute("data-cam") === name);
+    });
+    applyCamera();
+  }
+
+  var drag = null;
+  renderer.domElement.addEventListener("pointerdown", function (event) {
+    drag = { x: event.clientX, y: event.clientY };
+    renderer.domElement.setPointerCapture(event.pointerId);
+  });
+  renderer.domElement.addEventListener("pointermove", function (event) {
+    if (!drag) { return; }
+    orbit.yaw -= (event.clientX - drag.x) * 0.006;
+    orbit.pitch = Math.max(0.12, Math.min(1.45, orbit.pitch + (event.clientY - drag.y) * 0.005));
+    drag = { x: event.clientX, y: event.clientY };
+    applyCamera();
+  });
+  renderer.domElement.addEventListener("pointerup", function () { drag = null; });
+  renderer.domElement.addEventListener("wheel", function (event) {
+    event.preventDefault();
+    orbit.dist = Math.max(70, Math.min(1100, orbit.dist * (1 + Math.sign(event.deltaY) * 0.08)));
+    applyCamera();
+  }, { passive: false });
+
+  // -------------------------------------------------------------- animation
+  var hudTime = document.getElementById("hud-time");
+  var hudWait = document.getElementById("hud-waiting");
+  var hudStopped = document.getElementById("hud-stopped");
+  var hudSignal = document.getElementById("hud-signal");
+
+  var matrix = new THREE.Matrix4();
+  var quat = new THREE.Quaternion();
+  var pos = new THREE.Vector3();
+  var scaleV = new THREE.Vector3(1, 1, 1);
+  var axisY = new THREE.Vector3(0, 1, 0);
+
+  function draw(snapshot) {
+    var cars = snapshot.cars;
+    var used = [0, 0, 0, 0, 0];
+    // From far away a 4.4 m car is a few pixels, so cars are drawn larger as the
+    // camera pulls back. The same rule the 2D uses: positions real, size legible.
+    var carScale = Math.max(1, Math.min(2.4, orbit.dist / 320));
+    scaleV.set(carScale, 1, carScale);
+    for (var i = 0; i < cars.length; i++) {
+      var car = cars[i];
+      var v = car.id % carMeshes.length;
+      if (used[v] >= MAX_PER_VARIANT) { continue; }
+      pos.set(wx(car.x), 0, wz(car.y));
+      quat.setFromAxisAngle(axisY, -car.a);
+      matrix.compose(pos, quat, scaleV);
+      carMeshes[v].setMatrixAt(used[v], matrix);
+      used[v]++;
+    }
+    for (var k = 0; k < carMeshes.length; k++) {
+      carMeshes[k].count = used[k];
+      carMeshes[k].instanceMatrix.needsUpdate = true;
+    }
+
+    var signals = snapshot.signals;
+    var colorsChanged = false;
+    approaches.forEach(function (ap, i) {
+      var colour = window.REPLAY.signalColour(NET, ap.junction, ap.edge, signals[ap.junction] || "");
+      lamps.setColorAt(i, colour === "green" ? greenCol : (colour === "amber" ? amberCol : redCol));
+      colorsChanged = true;
+    });
+    if (colorsChanged && lamps.instanceColor) { lamps.instanceColor.needsUpdate = true; }
+
+    var m = snapshot.metrics;
+    hudTime.textContent = Math.round(snapshot.time) + " s";
+    hudWait.textContent = m.waiting.toFixed(2) + " s";
+    hudStopped.textContent = m.queue;
+    var greens = window.REPLAY.greenEdges(NET, focus, signals[focus] || "");
+    var words = greens.map(function (id) {
+      for (var i = 0; i < NET.edges.length; i++) {
+        if (NET.edges[i].id === id) { return window.REPLAY.approachLabel(NET, NET.edges[i]); }
+      }
+      return id;
+    });
+    hudSignal.textContent = words.length ? words.join(" + ") : "all red";
+  }
+
+  function frame(now) {
+    if (!lastNow) { lastNow = now; }
+    var dt = Math.min(0.1, (now - lastNow) / 1000);
+    lastNow = now;
+    if (playing && state) {
+      time += dt * BASE_RATE * speed;
+      if (time >= state.end) { time = state.end; playing = false; updatePlayButton(); }
+    }
+    if (state) { draw(window.REPLAY.sample(state, time)); }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  function updatePlayButton() {
+    document.getElementById("play").textContent = playing ? "❚❚  Pause" : "▶  Play";
+  }
+
+  // --------------------------------------------------------------- controls
+  function selectMethod(name) {
+    if (!REPLAYS[name]) { return; }
+    method = name;
+    state = window.REPLAY.build(REPLAYS[name]);
+    time = state.start;
+    playing = true;
+    updatePlayButton();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-method]"), function (button) {
+      button.classList.toggle("active", button.getAttribute("data-method") === name);
+    });
+  }
+
+  document.getElementById("play").addEventListener("click", function () {
+    if (state && time >= state.end) { time = state.start; }
+    playing = !playing;
+    updatePlayButton();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-speed]"), function (button) {
+    button.addEventListener("click", function () {
+      speed = parseFloat(button.getAttribute("data-speed"));
+      Array.prototype.forEach.call(document.querySelectorAll("[data-speed]"), function (b) {
+        b.classList.toggle("active", b === button);
+      });
+      document.getElementById("speed-note").textContent = (BASE_RATE * speed) + "× real time";
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cam]"), function (button) {
+    button.addEventListener("click", function () { setPreset(button.getAttribute("data-cam")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-method]"), function (button) {
+    button.addEventListener("click", function () { selectMethod(button.getAttribute("data-method")); });
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.code === "Space") { event.preventDefault(); document.getElementById("play").click(); }
+  });
+  window.addEventListener("resize", function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ------------------------------------------------------------------ start
+  var params = new URLSearchParams(window.location.search);
+  var first = params.get("method") && REPLAYS[params.get("method")] ? params.get("method")
+            : (REPLAYS["ppo"] ? "ppo" : Object.keys(REPLAYS)[0]);
+  if (params.get("focus") && NET.lights[params.get("focus")]) { focus = params.get("focus"); }
+  selectMethod(first);
+  setPreset(params.get("cam") || "grid");
+  if (params.get("t")) {
+    time = Math.max(state.start, Math.min(state.end, parseFloat(params.get("t"))));
+    playing = false;
+    updatePlayButton();
+  }
+  if (params.get("pause") === "1") { playing = false; updatePlayButton(); }
+  if (params.get("play") === "1") { playing = true; updatePlayButton(); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

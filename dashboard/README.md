@@ -1,12 +1,13 @@
 # Results dashboard
 
-A React + FastAPI dashboard over the study's result files. It answers the questions a reader of
-`member4/REPORT_member4.md` actually has: which controller wins, by how much, whether the
+A React + FastAPI dashboard over the study's result files. It sits beside `demo/`: `demo/` shows one
+recorded episode, this shows the measured results. It answers the questions a reader of
+`comparison_analysis/REPORT.md` actually has: which controller wins, by how much, whether the
 difference survives a significance test, how the policies learned, and what the explainability
 analysis found.
 
-It reads the committed CSVs, JSON and text files in `member2/`, `member3/`, `member4/` and
-`member5/` on every request. It does not run SUMO, it does not train anything, and it does not
+It reads the committed CSVs, JSON and text files in `qlearning_agent/`, `ppo_agent/`,
+`comparison_analysis/` and `explainability/` on every request. It does not run SUMO, it does not train anything, and it does not
 hold a second copy of any number. Rerun an experiment, rebuild the tables, refresh the page, and
 the dashboard shows the new numbers.
 
@@ -132,7 +133,7 @@ Three rules, all in the backend:
 
 1. **No number is typed into the interface.** Every figure, including the ones in sentences, is
    computed from a file at request time. The headline reads the contrast and the p-value from
-   `member4/outputs/significance.csv` and chooses its wording from whether p is below 0.05, so it
+   `comparison_analysis/outputs/significance.csv` and chooses its wording from whether p is below 0.05, so it
    cannot claim a win the data does not support. It reads the training-demand rows only: the same
    contrast appears again for x0.8, x1.2 and the other demand files, and those belong on the
    Significance page, not in a card that describes the training demand.
@@ -144,7 +145,7 @@ Three rules, all in the backend:
    and `build_comparison.py` was not, the Data page says the tables are behind the run data
    instead of quietly showing fewer runs.
 
-The pages carry the limits with the numbers: ten evaluation seeds per contrast on the training demand (five at the other traffic levels), waiting time
+The pages carry the limits with the numbers: how many evaluation seeds stand behind each contrast (the Comparison page prints them per row), waiting time
 defined as a current stop time rather than a trip delay, the default fixed-time program as a weak
 baseline, the demand-dependent ranking on 4x4c2, and the fact that the
 headline cards use the training demand only (other demand patterns are on the Significance page).
@@ -155,16 +156,16 @@ headline cards use the training demand only (other demand patterns are on the Si
 
 | File | Used for |
 |---|---|
-| `member4/outputs/comparison_by_method.csv` | the per-method table on every page |
-| `member4/outputs/comparison_long.csv` | individual runs, and the staleness check |
-| `member4/outputs/improvement.csv` | change against fixed-time and the best cyclic plan |
-| `member4/outputs/significance.csv` | every verdict on the site |
-| `member4/outputs/convergence.csv`, `compute_cost.csv` | the learning and cost page |
-| `member4/outputs/data_checks.csv`, `tables.md` | the Data page |
-| `member3/outputs/progress_*.csv`, `convergence_summary.csv`, `training_time.txt` | PPO curves and training times |
-| `member2/outputs/training_log.csv` | the Q-learning training curve |
-| `member2/outputs/xai_summary.txt` | Q-table surrogate fidelity and its caveats |
-| `member5/results/shap/**` | importances, SHAP distributions, tests, cross-model comparison |
+| `comparison_analysis/outputs/comparison_by_method.csv` | the per-method table on every page |
+| `comparison_analysis/outputs/comparison_long.csv` | individual runs, and the staleness check |
+| `comparison_analysis/outputs/improvement.csv` | change against fixed-time and the best cyclic plan |
+| `comparison_analysis/outputs/significance.csv` | every verdict on the site |
+| `comparison_analysis/outputs/convergence.csv`, `compute_cost.csv` | the learning and cost page |
+| `comparison_analysis/outputs/data_checks.csv`, `tables.md` | the Data page |
+| `ppo_agent/outputs/progress_*.csv`, `convergence_summary.csv`, `training_time.txt` | PPO curves and training times |
+| `qlearning_agent/outputs/training_log.csv` | the Q-learning training curve |
+| `qlearning_agent/outputs/xai_summary.txt` | Q-table surrogate fidelity and its caveats |
+| `explainability/results/shap/**` | importances, SHAP distributions, tests, cross-model comparison |
 
 Column definitions for all of them are in `docs/DATA_DICTIONARY.md`.
 

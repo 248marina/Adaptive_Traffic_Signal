@@ -1,0 +1,15 @@
+# Role 2 only (Q-learning + XAI). The full project needs requirements.txt at the repo root.
+# Versions below are the ones the role-2 pipeline was verified with.
+eclipse-sumo==1.29.0
+libsumo==1.29.0
+sumolib==1.29.0
+traci==1.29.0
+gymnasium==1.4.0
+pettingzoo==1.27.0
+numpy==2.2.6
+pandas==2.3.3
+matplotlib==3.10.9
+scipy==1.15.3
+scikit-learn==1.7.2
+# The environment library is this repository itself, so install it in place:
+#   pip install -e .

@@ -23,7 +23,7 @@ def _convergence() -> list[dict[str, Any]]:
     return out
 
 
-def _member3_convergence() -> list[dict[str, Any]]:
+def _ppo_convergence() -> list[dict[str, Any]]:
     out = []
     for row in store.csv(config.M3_OUT / "convergence_summary.csv"):
         out.append(
@@ -119,7 +119,7 @@ def _training_time() -> list[dict[str, Any]]:
 def learning() -> dict[str, Any]:
     return {
         "convergence": _convergence(),
-        "member3_convergence": _member3_convergence(),
+        "ppo_convergence": _ppo_convergence(),
         "ppo_curves": _ppo_curves(),
         "q_learning": _q_learning(),
         "training_time": _training_time(),

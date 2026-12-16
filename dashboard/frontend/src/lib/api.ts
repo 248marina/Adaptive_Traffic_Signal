@@ -147,7 +147,7 @@ export type Learning = {
     agent_steps_to_90pct: number | null;
     note: string;
   }[];
-  member3_convergence: {
+  ppo_convergence: {
     run: string;
     total_timesteps: number | null;
     first_ep_rew: number | null;
