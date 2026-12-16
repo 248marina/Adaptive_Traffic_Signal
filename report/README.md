@@ -16,8 +16,14 @@ The report follows the project plan: introduction and motivation, objectives, th
 design, the environment, the two techniques, the baselines, the evaluation protocol, the results with
 their variability, the XAI and SHAP explanations, the demo, the limitations, and the role split.
 
-Numbers in the report come from `results/comparison_summary.csv` (produced by `evaluate_all.py`) and
-from the member folders' own result files, which `comparison_analysis/verify_outputs.py` re-derives from source.
+The report is built on the ten-seed evaluation: every number in it comes from
+`comparison_analysis/outputs/` and from the per-package result files in `qlearning_agent/outputs/`,
+`ppo_agent/outputs/` and `explainability/results/shap/`, which `comparison_analysis/verify_outputs.py`
+re-derives from source. `results/comparison_summary.csv` is the separate `evaluate_all.py` run on seeds
+100-102 and is quoted only where the report says so.
+
+`figures/fig_results.png` and `figures/fig_vs_cyclic.png` are generated from the ten-seed tables; the two
+viewer screenshots are captured from `demo/`.
 
 To rebuild the report figures:
 
